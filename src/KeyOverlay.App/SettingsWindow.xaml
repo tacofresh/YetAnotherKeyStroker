@@ -492,11 +492,32 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <ListBox x:Name="KeysList" Grid.Column="0"
-                                 Background="#FF1B2029" Foreground="White"
-                                 BorderBrush="#FF2E3644"
-                                 SelectionChanged="KeysList_SelectionChanged"
-                                 DisplayMemberPath="Summary"/>
+                        <Grid Grid.Column="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Button Grid.Row="0" x:Name="AddKeyCaptureButton"
+                                    Content="{DynamicResource Btn_AddKeyCapture}"
+                                    Click="AddKeyCapture_Click" Margin="0,0,0,6"/>
+
+                            <ListBox Grid.Row="1" x:Name="KeysList"
+                                     Background="#FF1B2029" Foreground="White"
+                                     BorderBrush="#FF2E3644"
+                                     SelectionChanged="KeysList_SelectionChanged"
+                                     DisplayMemberPath="Summary"/>
+
+                            <StackPanel Grid.Row="2" Margin="0,6,0,0">
+                                <TextBlock Text="{DynamicResource Lbl_AddKeyFromList}"
+                                           Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="AddKeyCombo" IsEditable="False"
+                                          SelectionChanged="AddKeyCombo_SelectionChanged"/>
+                                <Button Content="{DynamicResource Btn_RemoveKey}"
+                                        Click="RemoveKey_Click" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Grid>
 
                         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="12,0,0,0">
                             <StackPanel>

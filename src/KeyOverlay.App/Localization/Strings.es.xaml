@@ -129,6 +129,21 @@
     <sys:String x:Key="Btn_ApplyColorAll">Aplicar color a todas</sys:String>
     <sys:String x:Key="Btn_ResetCounters">Reiniciar contadores</sys:String>
     <sys:String x:Key="Hint_DragKeys">También puedes arrastrar las teclas directamente sobre el overlay con «Modo edición» activo.</sys:String>
+    <sys:String x:Key="Btn_AddKeyCapture">Añadir tecla (pulsa una)</sys:String>
+    <sys:String x:Key="Btn_AddKeyCaptureWaiting">Pulsa la tecla a añadir…</sys:String>
+    <sys:String x:Key="Lbl_AddKeyFromList">O elige una del catálogo</sys:String>
+    <sys:String x:Key="Btn_RemoveKey">Quitar tecla seleccionada</sys:String>
+    <sys:String x:Key="Msg_KeyAlreadyExists">La tecla «{0}» ya está en el perfil. Edítala en la lista en vez de añadirla otra vez.</sys:String>
+    <sys:String x:Key="Grp_Letters">Letras</sys:String>
+    <sys:String x:Key="Grp_Numbers">Números</sys:String>
+    <sys:String x:Key="Grp_Function">Función</sys:String>
+    <sys:String x:Key="Grp_Navigation">Navegación</sys:String>
+    <sys:String x:Key="Grp_Numpad">Teclado numérico</sys:String>
+    <sys:String x:Key="Grp_Modifiers">Modificadores</sys:String>
+    <sys:String x:Key="Grp_System">Sistema</sys:String>
+    <sys:String x:Key="Grp_Media">Multimedia</sys:String>
+    <sys:String x:Key="Grp_Browser">Navegador</sys:String>
+    <sys:String x:Key="Grp_Mouse">Ratón</sys:String>
 
     <!-- Pie del panel -->
     <sys:String x:Key="Btn_SaveProfile">Guardar perfil</sys:String>

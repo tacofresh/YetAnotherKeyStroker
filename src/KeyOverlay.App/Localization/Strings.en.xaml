@@ -128,6 +128,21 @@
     <sys:String x:Key="Btn_ApplyColorAll">Apply color to all</sys:String>
     <sys:String x:Key="Btn_ResetCounters">Reset counters</sys:String>
     <sys:String x:Key="Hint_DragKeys">You can also drag the keys directly on the overlay with “Edit mode” enabled.</sys:String>
+    <sys:String x:Key="Btn_AddKeyCapture">Add key (press one)</sys:String>
+    <sys:String x:Key="Btn_AddKeyCaptureWaiting">Press the key to add…</sys:String>
+    <sys:String x:Key="Lbl_AddKeyFromList">Or pick one from the catalog</sys:String>
+    <sys:String x:Key="Btn_RemoveKey">Remove selected key</sys:String>
+    <sys:String x:Key="Msg_KeyAlreadyExists">The key “{0}” is already in the profile. Edit it in the list instead of adding it twice.</sys:String>
+    <sys:String x:Key="Grp_Letters">Letters</sys:String>
+    <sys:String x:Key="Grp_Numbers">Numbers</sys:String>
+    <sys:String x:Key="Grp_Function">Function</sys:String>
+    <sys:String x:Key="Grp_Navigation">Navigation</sys:String>
+    <sys:String x:Key="Grp_Numpad">Numpad</sys:String>
+    <sys:String x:Key="Grp_Modifiers">Modifiers</sys:String>
+    <sys:String x:Key="Grp_System">System</sys:String>
+    <sys:String x:Key="Grp_Media">Media</sys:String>
+    <sys:String x:Key="Grp_Browser">Browser</sys:String>
+    <sys:String x:Key="Grp_Mouse">Mouse</sys:String>
 
     <!-- Panel footer -->
     <sys:String x:Key="Btn_SaveProfile">Save profile</sys:String>

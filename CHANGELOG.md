@@ -3,6 +3,33 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.0.2] — 2026-12-24
+
+### Añadido
+
+- **Alta de teclas desde el panel**: la pestaña *Teclas* incorpora el botón **Añadir tecla
+  (pulsa una)**, que escucha la siguiente tecla física y la añade al perfil; mientras
+  escucha, el overlay no cuenta ni anima esa pulsación. Como alternativa hay un
+  desplegable con **todo el teclado agrupado** (letras, números, función, navegación,
+  teclado numérico, modificadores, sistema, multimedia, navegador y botones del ratón).
+- **Botón Quitar tecla**: elimina de la lista la tecla seleccionada sin tener que editar
+  el JSON del perfil.
+- Si la tecla que intentas añadir ya está en el perfil, se avisa y se selecciona la
+  existente en lugar de crear un duplicado.
+
+### Corregido
+
+- Se reconocen todas las teclas del teclado: además de las flechas, home/end, funciones y
+  numpad que ya existían, ahora tienen nombre propio `Clear`, `Kana`, la tecla **Menú**,
+  volumen (`Mute`, `Vol Up`, `Vol Down`), control multimedia (`Media Play`, `Media Next`,
+  `Media Prev`, `Media Stop`), navegador (`Browser Back`, `Browser Forward`, `Browser
+  Refresh`, …) y las teclas de idioma/IME.
+
+### Cambiado
+
+- Los nombres desconocidos (`VK 0xXX`) se pueden volver a leer al parsear, así que un
+  perfil antiguo con teclas sin nombre sigue siendo editable desde el panel.
+
 ## [1.0.1] — 2026-12-24
 
 ### Añadido

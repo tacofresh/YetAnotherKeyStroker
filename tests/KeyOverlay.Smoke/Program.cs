@@ -204,6 +204,35 @@ internal static class Program
             $"L={VirtualKeys.MouseLeft} X2={VirtualKeys.MouseX2}");
         Check("vk: Ctrl es modificador", VirtualKeys.IsModifier(VirtualKeys.Control), "no detectado");
         Check("vk: 'D' no es modificador", !VirtualKeys.IsModifier(68), "detectado como modificador");
+
+        // Teclas que antes quedaban como "VK 0xXX": flechas ya existían, pero el
+        // resto del teclado (multimedia, menú, navegador) no tenía nombre.
+        Check("vk: 'Left' → 0x25", VirtualKeys.Parse("Left") == 0x25, $"{VirtualKeys.Parse("Left")}");
+        Check("vk: 'Down' → 0x28", VirtualKeys.Parse("Down") == 0x28, $"{VirtualKeys.Parse("Down")}");
+        Check("vk: 'Menu' → 0x5D", VirtualKeys.Parse("Menu") == 0x5D, $"{VirtualKeys.Parse("Menu")}");
+        Check("vk: 'Mute' → 0xAD", VirtualKeys.Parse("Mute") == 0xAD, $"{VirtualKeys.Parse("Mute")}");
+        Check("vk: 'Media Play' → 0xB3", VirtualKeys.Parse("Media Play") == 0xB3, $"{VirtualKeys.Parse("Media Play")}");
+        Check("vk: 'Browser Back' → 0xA6", VirtualKeys.Parse("Browser Back") == 0xA6, $"{VirtualKeys.Parse("Browser Back")}");
+        Check("vk: 'F24' → 0x87", VirtualKeys.Parse("F24") == 0x87, $"{VirtualKeys.Parse("F24")}");
+        Check("vk: 'Num5' → 0x65", VirtualKeys.Parse("Num5") == 0x65, $"{VirtualKeys.Parse("Num5")}");
+
+        // El parser acepta el nombre crudo de las teclas desconocidas, de modo que
+        // un layout guardado con "VK 0x5D" sigue siendo editable.
+        Check("vk: 'VK 0x5D' → 0x5D", VirtualKeys.Parse("VK 0x5D") == 0x5D, $"{VirtualKeys.Parse("VK 0x5D")}");
+        Check("vk: '0x5D' → 0x5D", VirtualKeys.Parse("0x5D") == 0x5D, $"{VirtualKeys.Parse("0x5D")}");
+
+        // El catálogo no debe repetir VKs: el desplegable mostraría duplicados.
+        var catalog = VirtualKeys.Catalog();
+        Check("vk: catálogo con entradas", catalog.Count >= 100, $"{catalog.Count}");
+        Check("vk: catálogo sin duplicados",
+            catalog.Select(p => p.VirtualKey).Distinct().Count() == catalog.Count,
+            "hay VKs repetidos");
+        Check("vk: catálogo con grupos conocidos",
+            catalog.All(p => VirtualKeys.GroupOrder.Contains(p.Group)),
+            "grupo desconocido en el catálogo");
+        Check("vk: todas las entradas del catálogo tienen nombre propio",
+            catalog.All(p => !VirtualKeys.GetDisplayName(p.VirtualKey).StartsWith("VK ")),
+            "alguna entrada sale como VK 0xXX");
     }
 
     // ---------------------------------------------------------------- atajos

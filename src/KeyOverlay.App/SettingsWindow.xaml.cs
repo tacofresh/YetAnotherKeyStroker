@@ -23,6 +23,38 @@ public partial class SettingsWindow : Window
     private readonly List<KeyEntry> _entries = new();
 
     /// <summary>
+    /// True mientras el botón de captura está escuchando. El overlay entrega la
+    /// primera tecla física al panel en lugar de contarla mientras dura.
+    /// </summary>
+    private bool _capturingKey;
+
+    /// <summary>El overlay llama aquí con la primera tecla física pulsada.</summary>
+    private void OnCapturedKey(int virtualKey)
+    {
+        if (!_capturingKey) return;
+        EndKeyCapture();
+        AddKey(virtualKey);
+    }
+
+    private void BeginKeyCapture()
+    {
+        if (!CanApply) return;
+
+        _capturingKey = true;
+        _overlay.KeyCaptureSink = OnCapturedKey;
+        AddKeyCaptureButton.Content = Loc.T("Btn_AddKeyCaptureWaiting");
+    }
+
+    private void EndKeyCapture()
+    {
+        if (!_capturingKey) return;
+
+        _capturingKey = false;
+        _overlay.KeyCaptureSink = null;
+        AddKeyCaptureButton.Content = Loc.T("Btn_AddKeyCapture");
+    }
+
+    /// <summary>
     /// Arranca en true a propósito. Mientras corre <see cref="Window.InitializeComponent"/>
     /// WPF crea los sliders en orden; al fijar el <c>Minimum</c> de uno temprano se
     /// fuerza un cambio de <c>Value</c> y salta su <c>ValueChanged</c> cuando los
@@ -51,6 +83,7 @@ public partial class SettingsWindow : Window
         FpsCombo.Items.Add("240");
 
         BuildGameModeButtons();
+        BuildAddKeyCombo();
 
         LoadProfiles();
         LoadFromOverlay();
@@ -63,7 +96,11 @@ public partial class SettingsWindow : Window
         // El idioma puede cambiar también desde el menú del overlay: el panel se
         // refresca aquí para que las etiquetas calculadas no queden obsoletas.
         Loc.Changed += OnLanguageChanged;
-        Closed += (_, _) => Loc.Changed -= OnLanguageChanged;
+        Closed += (_, _) =>
+        {
+            Loc.Changed -= OnLanguageChanged;
+            EndKeyCapture();
+        };
     }
 
     /// <summary>Lleva el foco a una pestaña concreta.</summary>
@@ -146,6 +183,7 @@ public partial class SettingsWindow : Window
         if (!_ready) return;
 
         RebuildModeCombo();
+        BuildAddKeyCombo();
         SyncLanguageCombo();
         UpdateDerivedLabels();
 
@@ -719,6 +757,121 @@ public partial class SettingsWindow : Window
         _overlay.ResetCounters();
     }
 
+    // ------------------------------------------------------------ añadir teclas
+
+    /// <summary>
+    /// Rellena el desplegable con todas las teclas conocidas, agrupadas. El
+    /// primer elemento de cada grupo es un encabezado deshabilitado.
+    /// </summary>
+    private void BuildAddKeyCombo()
+    {
+        _suppressEvents = true;
+        AddKeyCombo.Items.Clear();
+
+        foreach (var group in Core.Input.VirtualKeys.GroupOrder)
+        {
+            var items = Core.Input.VirtualKeys
+                .Catalog()
+                .Where(p => p.Group == group)
+                .ToList();
+
+            if (items.Count == 0) continue;
+
+            AddKeyCombo.Items.Add(new AddKeyEntry(group, -1,
+                Loc.T("Grp_" + group), IsHeader: true));
+
+            foreach (var (g, vk) in items)
+                AddKeyCombo.Items.Add(new AddKeyEntry(g, vk,
+                    Core.Input.VirtualKeys.GetDisplayName(vk), IsHeader: false));
+        }
+
+        AddKeyCombo.SelectedIndex = -1;
+        _suppressEvents = false;
+    }
+
+    private void AddKeyCapture_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApply) return;
+        BeginKeyCapture();
+    }
+
+    private void AddKeyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!CanApply) return;
+        if (AddKeyCombo.SelectedItem is not AddKeyEntry { IsHeader: false } entry) return;
+
+        // El índice vuelve a -1 para que la misma tecla se pueda elegir otra vez.
+        _suppressEvents = true;
+        AddKeyCombo.SelectedIndex = -1;
+        _suppressEvents = false;
+
+        AddKey(entry.VirtualKey);
+    }
+
+    private void RemoveKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApply) return;
+        if (_selectedKey is null)
+        {
+            MessageBox.Show(Loc.T("Lbl_SelectKey"), Loc.T("Product_Name"));
+            return;
+        }
+
+        _working.Keys.Remove(_selectedKey);
+        _selectedKey = null;
+        RefreshKeyList();
+        ApplyLive();
+    }
+
+    /// <summary>
+    /// Crea un binding nuevo para el VK con una posición libre a la derecha del
+    /// layout. Si la tecla ya existe se avisa y se selecciona en vez de duplicar.
+    /// </summary>
+    private void AddKey(int virtualKey)
+    {
+        if (virtualKey <= 0) return;
+
+        if (_working.Find(virtualKey) is { } existing)
+        {
+            MessageBox.Show(
+                Loc.F("Msg_KeyAlreadyExists", Core.Input.VirtualKeys.GetDisplayName(virtualKey)),
+                Loc.T("Product_Name"));
+            SelectBinding(existing);
+            return;
+        }
+
+        double width = _working.Keys.Count > 0 ? _working.Keys[0].Width : 64;
+        double height = _working.Keys.Count > 0 ? _working.Keys[0].Height : 64;
+        double x = _working.Keys.Count > 0 ? _working.Keys.Max(k => k.X + k.Width) + 12 : 0;
+        double y = _working.Keys.Count > 0 ? _working.Keys[0].Y : 0;
+
+        var binding = new KeyBinding
+        {
+            VirtualKey = virtualKey,
+            Width = width,
+            Height = height,
+            X = x,
+            Y = y,
+            CornerRadius = _working.Keys.Count > 0 ? _working.Keys[0].CornerRadius : 12,
+            Color = _selectedKey?.Color ?? "#FF53D8FF"
+        };
+
+        _working.Keys.Add(binding);
+        RefreshKeyList();
+        SelectBinding(binding);
+        ApplyLive();
+    }
+
+    /// <summary>Selecciona en la lista el binding indicado (tras añadirlo).</summary>
+    private void SelectBinding(KeyBinding binding)
+    {
+        int index = _working.Keys.IndexOf(binding);
+        if (index < 0) return;
+
+        KeysList.SelectedIndex = index;
+        KeysList.ScrollIntoView(KeysList.SelectedItem);
+    }
+
     // ------------------------------------------------------------ aplicar
 
     /// <summary>
@@ -769,6 +922,12 @@ public partial class SettingsWindow : Window
             if (entry.Mode == mode) return entry;
 
         return null;
+    }
+
+    /// <summary>Entrada del desplegable de teclas: encabezado de grupo o tecla.</summary>
+    private sealed record AddKeyEntry(string Group, int VirtualKey, string Label, bool IsHeader)
+    {
+        public override string ToString() => IsHeader ? "— " + Label + " —" : Label;
     }
 
     private sealed class KeyEntry

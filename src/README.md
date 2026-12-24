@@ -317,6 +317,13 @@ Tres pestañas, todas con previsualización en vivo sobre el overlay:
 - Botonera de modos de juego `1K`…`12K` con confirmación si hay cambios sin guardar.
 - Lista de teclas del perfil y, por cada una: etiqueta visible, color, ancho, alto,
   posición X/Y y radio de esquina.
+- **Añadir tecla (pulsa una)**: captura la siguiente tecla física y la añade al perfil.
+  Mientras escucha, el overlay no cuenta ni anima esa pulsación. Si la tecla ya existe
+  se avisa y se selecciona la existente en vez de duplicarla.
+- **Desplegable con todo el teclado**, agrupado en letras, números, función (F1–F24),
+  navegación, teclado numérico, modificadores, sistema, multimedia, navegador y botones
+  del ratón. Sirve para las teclas raras que cuesta pulsar a mano.
+- **Quitar tecla seleccionada** para dar de baja un binding sin editar el JSON.
 - **Aplicar color a todas** y **Reiniciar contadores**.
 
 ---
@@ -510,8 +517,7 @@ llama al cambiar de perfil y al cerrar la app, para que no queden teclas
 ## 8. Mejoras futuras
 
 - **Salida Direct2D/D3D**: único camino para 240 Hz reales de composición.
-- **Editor completo**: alta/baja de teclas y selector de atajo de reset en la UI
-  (hoy se edita el JSON), e import/export de perfiles.
+- **Editor completo**: selector de atajo de reset en la UI e import/export de perfiles.
 - **Exportar sesión a CSV** (timestamps por pulsación) para analizar patrones.
 - **Heatmap** de teclas más usadas y gráfico de KPS en el tiempo.
 - **Soporte de gamepad y MIDI** para juegos de ritmo con control.

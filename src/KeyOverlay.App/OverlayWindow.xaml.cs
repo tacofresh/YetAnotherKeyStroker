@@ -128,6 +128,12 @@ public partial class OverlayWindow : Window
     /// <summary>El usuario quiere cerrar la aplicación.</summary>
     public event Action? ExitRequested;
 
+    /// <summary>
+    /// Si no es null, la próxima tecla física pulsada se envía aquí en vez de
+    /// contarse. Lo usa el panel para el botón «Añadir tecla».
+    /// </summary>
+    public Action<int>? KeyCaptureSink { get; set; }
+
     public OverlayProfile Profile => _profile;
 
     public AppSettings Settings => _settings;
@@ -497,6 +503,21 @@ public partial class OverlayWindow : Window
 
         foreach (ref readonly var evt in _drainBuffer.AsSpan(0, count))
         {
+            // Captura de tecla para el panel: mientras está activa, la primera
+            // tecla física se entrega al panel y no se cuenta ni se anima. Va
+            // antes que los atajos para que asignar Ctrl+Alt+S no abra nada.
+            if (KeyCaptureSink is not null)
+            {
+                var sink = KeyCaptureSink;
+                if (evt.Kind == InputEventKind.Down)
+                {
+                    int captured = evt.VirtualKey;
+                    KeyCaptureSink = null;
+                    Dispatcher.BeginInvoke(new Action(() => sink(captured)));
+                }
+                continue;
+            }
+
             // Los atajos de control se evalúan antes que cualquier tecla del perfil:
             // si el usuario tiene "S" mapeada, Ctrl+Alt+S debe ganar.
             if (_exitHotkey.Feed(evt))

@@ -44,8 +44,10 @@ Para abrirlo: **Más información → Ejecutar de todas formas**. Si prefieres n
 - **Listo para OBS**: transparencia real con `AllowsTransparency`, o fondo chroma key
   sólido configurable si prefieres ese flujo.
 - **Panel de configuración** en tres pestañas (Visual, Tamaño, Teclas) con
-  previsualización en vivo, escala global, tamaño de canvas automático o manual y
-  arrastre de teclas directo sobre el overlay.
+  previsualización en vivo, escala global, tamaño de canvas automático o manual,
+  arrastre de teclas directo sobre el overlay y **alta de teclas** desde el propio
+  panel: un botón que captura la siguiente tecla física o un desplegable con todo el
+  teclado agrupado, incluidas flechas, F13–F24, numpad, multimedia y la tecla Menú.
 - **Perfiles en JSON** en `%APPDATA%\KeyOverlay\profiles\`, editables a mano y con
   escritura atómica (un corte a mitad de guardado no corrompe el archivo).
 - **Interfaz en español e inglés**, con cambio en caliente sin reiniciar.
