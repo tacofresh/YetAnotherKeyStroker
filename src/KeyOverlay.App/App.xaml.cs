@@ -54,7 +54,7 @@ public partial class App : Application
         MessageBox.Show(
             "Error inesperado:\n" + exception.Message +
             "\n\nDetalles técnicos en:\n" + log,
-            "Key Overlay",
+            "YetAnotherKeyStroker",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
     }

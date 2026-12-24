@@ -7,8 +7,8 @@
          ============================================================ -->
 
     <!-- Windows -->
-    <sys:String x:Key="Settings_Title">Key Overlay — Settings</sys:String>
-    <sys:String x:Key="Product_Name">Key Overlay</sys:String>
+    <sys:String x:Key="Settings_Title">YetAnotherKeyStroker — Settings</sys:String>
+    <sys:String x:Key="Product_Name">YetAnotherKeyStroker</sys:String>
 
     <!-- Panel header -->
     <sys:String x:Key="Sec_Profile">PROFILE</sys:String>
@@ -220,7 +220,7 @@
 
     <!-- Updates -->
     <sys:String x:Key="Update_Title">Update available</sys:String>
-    <sys:String x:Key="Update_Headline">A new Key Overlay version is out</sys:String>
+    <sys:String x:Key="Update_Headline">A new YetAnotherKeyStroker version is out</sys:String>
     <sys:String x:Key="Update_Version">Installed: v{0}  ·  New: v{1}</sys:String>
     <sys:String x:Key="Update_Changelog">WHAT'S NEW</sys:String>
     <sys:String x:Key="Update_NoChangelog">This release has no published notes.</sys:String>

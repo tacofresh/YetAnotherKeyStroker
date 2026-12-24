@@ -1,7 +1,7 @@
 <Window x:Class="KeyOverlay.App.OverlayWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Key Overlay"
+        Title="YetAnotherKeyStroker"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"

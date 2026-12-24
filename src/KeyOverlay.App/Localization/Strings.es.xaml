@@ -8,8 +8,8 @@
          ============================================================ -->
 
     <!-- Ventanas -->
-    <sys:String x:Key="Settings_Title">Key Overlay — Configuración</sys:String>
-    <sys:String x:Key="Product_Name">Key Overlay</sys:String>
+    <sys:String x:Key="Settings_Title">YetAnotherKeyStroker — Configuración</sys:String>
+    <sys:String x:Key="Product_Name">YetAnotherKeyStroker</sys:String>
 
     <!-- Cabecera del panel -->
     <sys:String x:Key="Sec_Profile">PERFIL</sys:String>
@@ -221,7 +221,7 @@
 
     <!-- Actualizaciones -->
     <sys:String x:Key="Update_Title">Actualización disponible</sys:String>
-    <sys:String x:Key="Update_Headline">Hay una versión nueva de Key Overlay</sys:String>
+    <sys:String x:Key="Update_Headline">Hay una versión nueva de YetAnotherKeyStroker</sys:String>
     <sys:String x:Key="Update_Version">Instalada: v{0}  ·  Nueva: v{1}</sys:String>
     <sys:String x:Key="Update_Changelog">NOVEDADES</sys:String>
     <sys:String x:Key="Update_NoChangelog">Esta versión no trae notas publicadas.</sys:String>

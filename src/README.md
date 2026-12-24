@@ -1,4 +1,4 @@
-# Key Overlay
+# YetAnotherKeyStroker
 
 Overlay de teclas para juegos de ritmo (FNF, Roblox) y streaming en Windows.
 Captura global de teclado y mouse, contadores por tecla, KPS en ventana móvil y

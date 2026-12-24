@@ -1,4 +1,4 @@
-# Key Overlay
+# YetAnotherKeyStroker
 
 Overlay de teclado en tiempo real para **juegos de ritmo y streaming** en Windows.
 Muestra las teclas que pulsas con animaciones fluidas, contadores por tecla y métricas
@@ -10,7 +10,7 @@ nada de NuGet, nada de frameworks de UI de terceros.
 <div align="center">
 
 <a href="https://github.com/tacofresh/YetAnotherKeyStroker/releases/latest">
-<img src="docs/banner.png" width="100%" alt="Key Overlay — overlay de teclado para juegos de ritmo y streaming">
+<img src="docs/banner-repo.png" width="100%" alt="YetAnotherKeyStroker — overlay de teclado para juegos de ritmo y streaming">
 </a>
 
 </div>
