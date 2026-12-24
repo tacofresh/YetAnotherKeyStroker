@@ -45,6 +45,7 @@ public partial class OverlayWindow : Window
     private readonly HotkeyMatcher _settingsHotkey;
     private readonly HotkeyMatcher _exitHotkey;
     private readonly HotkeyMatcher _moveHotkey;
+    private readonly HotkeyMatcher _clickThroughHotkey;
 
     private Win32InputHook? _hook;
     private ProfileStore? _store;
@@ -85,6 +86,7 @@ public partial class OverlayWindow : Window
         _settingsHotkey = new HotkeyMatcher("Ctrl+Alt+S");
         _exitHotkey = new HotkeyMatcher("Ctrl+Alt+Q");
         _moveHotkey = new HotkeyMatcher("Ctrl+Alt+M");
+        _clickThroughHotkey = new HotkeyMatcher("Ctrl+Alt+C");
 
         _frameClock = new FrameClock(Dispatcher, OnFrame);
 
@@ -509,6 +511,15 @@ public partial class OverlayWindow : Window
                     if (_moving) CommitWindowMove();
                     else BeginWindowMove();
                 }));
+                continue;
+            }
+
+            // Ctrl+Alt+C alterna el click-through sin abrir nada. Es el atajo que
+            // sirve cuando el ratón atraviesa el overlay y no hay forma de llegar
+            // al menú contextual.
+            if (_clickThroughHotkey.Feed(evt))
+            {
+                Dispatcher.BeginInvoke(new Action(() => SetClickThrough(!_clickThrough)));
                 continue;
             }
 

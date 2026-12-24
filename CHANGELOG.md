@@ -3,6 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.0.1] — 2026-12-24
+
+### Añadido
+
+- Atajo `Ctrl+Alt+C` para alternar el click-through sin abrir ningún panel. Es la
+  vía rápida cuando el ratón atraviesa el overlay y no se puede llegar al menú
+  contextual; el atajo aparece también en el menú junto a la entrada *Click-through*.
+
 ## [1.0.0] — 2026-12-24
 
 Primera versión pública.

@@ -71,6 +71,7 @@ de frames, así que se ven igual a 60, 144 o 240 fps.
 | Atajo | Acción |
 |---|---|
 | `Ctrl+Alt+S` | Abrir el panel de configuración |
+| `Ctrl+Alt+C` | Alternar el click-through |
 | `Ctrl+Alt+E` | Alternar modo edición |
 | `Ctrl+Alt+M` | Mover la ventana del overlay |
 | `Ctrl+Alt+R` | Reiniciar contadores y KPS |

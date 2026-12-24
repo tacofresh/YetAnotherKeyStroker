@@ -34,7 +34,7 @@
                 <MenuItem Header="{DynamicResource Menu_Move}" InputGestureText="Ctrl+Alt+M" Click="Menu_Move_Click"/>
                 <Separator/>
                 <MenuItem x:Name="MenuClickThrough" Header="{DynamicResource Menu_ClickThrough}" IsCheckable="True"
-                          Click="Menu_ClickThrough_Click"/>
+                          InputGestureText="Ctrl+Alt+C" Click="Menu_ClickThrough_Click"/>
                 <MenuItem x:Name="MenuEditing" Header="{DynamicResource Menu_Editing}" IsCheckable="True"
                           Click="Menu_Editing_Click"/>
                 <MenuItem x:Name="MenuMetrics" Header="{DynamicResource Menu_Metrics}" IsCheckable="True"

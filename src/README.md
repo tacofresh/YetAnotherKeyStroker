@@ -169,7 +169,9 @@ Total actual: **133 aserciones**.
 |---|---|
 | `Ctrl+Alt+R` | Reinicia contadores y KPS |
 | `Ctrl+Alt+S` | Abre el panel de configuración (sale de click-through) |
+| `Ctrl+Alt+C` | Alterna el click-through sin abrir nada |
 | `Ctrl+Alt+E` | Alterna modo edición (solo si ya está fuera de click-through) |
+| `Ctrl+Alt+M` | Entra o sale del modo mover ventana |
 | `Ctrl+Alt+Q` | Cierra la aplicación |
 
 Los atajos **no usan `RegisterHotKey`**: se detectan observando el flujo del hook.
@@ -207,8 +209,9 @@ menú:
 | Guardar perfil | Escribe el perfil actual en disco |
 | Salir | Cierra la aplicación |
 
-En modo click-through el sistema no entrega clics al overlay, así que el menú solo
-se puede abrir desde el atajo `Ctrl+Alt+S`.
+En modo click-through el sistema no entrega clics al overlay, así que el menú no se
+puede abrir con el ratón: usa `Ctrl+Alt+C` para salir del click-through (o `Ctrl+Alt+S`
+para abrir el panel directamente).
 
 Al elegir un **modo de juego** se regenera el layout completo, pero se conservan la
 escala, el margen y los ajustes visuales del perfil actual. Si había posiciones
