@@ -7,8 +7,9 @@ de KPS, y se captura limpiamente en OBS con transparencia real por píxel.
 Hecho en **C# / .NET 8 + WPF**, con P/Invoke puro y **sin ninguna dependencia externa**:
 nada de NuGet, nada de frameworks de UI de terceros.
 
-<!-- Captura del overlay aquí -->
-<!-- ![Key Overlay](docs/preview.png) -->
+![Key Overlay](docs/banner.png)
+
+![Vista previa del overlay](docs/preview.png)
 
 ## Descargar
 
