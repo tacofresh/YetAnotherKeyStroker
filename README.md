@@ -1,0 +1,98 @@
+# Key Overlay
+
+Overlay de teclado en tiempo real para **juegos de ritmo y streaming** en Windows.
+Muestra las teclas que pulsas con animaciones fluidas, contadores por tecla y métricas
+de KPS, y se captura limpiamente en OBS con transparencia real por píxel.
+
+Hecho en **C# / .NET 8 + WPF**, con P/Invoke puro y **sin ninguna dependencia externa**:
+nada de NuGet, nada de frameworks de UI de terceros.
+
+<!-- Captura del overlay aquí -->
+<!-- ![Key Overlay](docs/preview.png) -->
+
+## Qué hace
+
+- **Captura global** de teclado y ratón mediante hooks de bajo nivel (`WH_KEYBOARD_LL`,
+  `WH_MOUSE_LL`) en un hilo dedicado. Funciona aunque el juego esté en primer plano.
+- **Contadores y métricas**: pulsaciones totales, KPS en ventana móvil, pico de KPS y
+  contador/KPS individual por tecla.
+- **Nueve motores de animación** independientes del FPS (cap configurable 60/120/144/240):
+  barra de mantenimiento, pulso y brillo, rebote y onda, borde neón, impacto, relleno
+  ascendente, destello, barrido de luz y latido.
+- **Modos de juego de 1K a 12K** con un clic, más presets DFJK, WASD y ZXNM.
+- **Click-through real**: el ratón atraviesa el overlay y la ventana nunca roba el foco
+  al juego.
+- **Listo para OBS**: transparencia real con `AllowsTransparency`, o fondo chroma key
+  sólido configurable si prefieres ese flujo.
+- **Panel de configuración** en tres pestañas (Visual, Tamaño, Teclas) con
+  previsualización en vivo, escala global, tamaño de canvas automático o manual y
+  arrastre de teclas directo sobre el overlay.
+- **Perfiles en JSON** en `%APPDATA%\KeyOverlay\profiles\`, editables a mano y con
+  escritura atómica (un corte a mitad de guardado no corrompe el archivo).
+- **Interfaz en español e inglés**, con cambio en caliente sin reiniciar.
+
+## Motores de animación
+
+| Motor | Nombre técnico | Qué hace |
+|---|---|---|
+| Barra de mantenimiento | `ScrollingLane` | Barra que crece mientras mantienes la tecla y se desliza |
+| Pulso y brillo | `PulseGlow` | Halo que se enciende y decae |
+| Rebote y onda | `ScalePopRipple` | Rebote de escala con onda expansiva |
+| Neón | `NeonEdge` | Anillo que recorre el borde de la tecla |
+| Impacto | `ImpactShake` | Sacudida y vibración al pulsar |
+| Relleno ascendente | `RippleFill` | Relleno que sube desde la base |
+| Destello | `BeatFlash` | Flash blanco tipo beat |
+| Barrido de luz | `LightSweep` | Banda de luz que cruza la tecla |
+| Latido | `HeartbeatPulse` | Latido con envolvente de doble pulso |
+
+Todos usan envolventes exponenciales o gaussianas en función del tiempo, no del número
+de frames, así que se ven igual a 60, 144 o 240 fps.
+
+## Atajos globales
+
+| Atajo | Acción |
+|---|---|
+| `Ctrl+Alt+S` | Abrir el panel de configuración |
+| `Ctrl+Alt+E` | Alternar modo edición |
+| `Ctrl+Alt+M` | Mover la ventana del overlay |
+| `Ctrl+Alt+R` | Reiniciar contadores y KPS |
+| `Ctrl+Alt+Q` | Salir |
+
+Los atajos no usan `RegisterHotKey`: se detectan observando el flujo del hook, así que
+la combinación **sigue llegando al juego**.
+
+## Requisitos
+
+- Windows 10 u 11 (x64)
+- Para ejecutar: **runtime de .NET 8 Desktop**
+- Para compilar: **SDK de .NET 8**
+
+## Compilar y ejecutar
+
+```powershell
+dotnet build src/KeyOverlay.App/KeyOverlay.App.csproj -c Release
+.\src\KeyOverlay.App\bin\Release\net8.0-windows\KeyOverlay.exe
+```
+
+Pruebas de humo del core (sin framework de tests, solo un ejecutable):
+
+```powershell
+dotnet run --project tests/KeyOverlay.Smoke/KeyOverlay.Smoke.csproj -c Release
+```
+
+## Documentación
+
+- [`src/README.md`](src/README.md) — arquitectura, formato de los perfiles JSON, ajustes
+  de OBS, sistema de idioma y registro de errores.
+
+## Notas
+
+- El overlay descarta el input inyectado (`LLKHF_INJECTED`), así que las pruebas de
+  captura y arrastre son manuales.
+- WPF compone a la frecuencia del monitor: 240 fps de simulación no equivalen a
+  240 frames visibles.
+- Los errores inesperados se registran en `%APPDATA%\KeyOverlay\error.log`.
+
+## Licencia
+
+MIT — ver [LICENSE](LICENSE).

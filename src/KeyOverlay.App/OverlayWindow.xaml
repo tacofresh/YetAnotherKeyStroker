@@ -1,0 +1,174 @@
+<Window x:Class="KeyOverlay.App.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Key Overlay"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True"
+        ResizeMode="NoResize"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        Width="320" Height="200">
+
+    <Grid x:Name="Root" Margin="8" Background="Transparent">
+
+        <Grid.ContextMenu>
+            <ContextMenu x:Name="OverlayMenu"
+                         FontFamily="Segoe UI" FontSize="12"
+                         Background="#FF151A22"
+                         Foreground="#E6FFFFFF"
+                         BorderBrush="#FF2E3644"
+                         BorderThickness="1"
+                         Padding="2"
+                         Opened="OverlayMenu_Opened">
+                <MenuItem Header="{DynamicResource Menu_Visual}" Click="Menu_Visual_Click"/>
+                <MenuItem Header="{DynamicResource Menu_Size}" Click="Menu_Size_Click"/>
+                <MenuItem Header="{DynamicResource Menu_Keys}" Click="Menu_Keys_Click"/>
+                <Separator/>
+                <MenuItem x:Name="MenuGameMode" Header="{DynamicResource Menu_GameMode}"/>
+                <Separator/>
+                <MenuItem Header="{DynamicResource Menu_Move}" InputGestureText="Ctrl+Alt+M" Click="Menu_Move_Click"/>
+                <Separator/>
+                <MenuItem x:Name="MenuClickThrough" Header="{DynamicResource Menu_ClickThrough}" IsCheckable="True"
+                          Click="Menu_ClickThrough_Click"/>
+                <MenuItem x:Name="MenuEditing" Header="{DynamicResource Menu_Editing}" IsCheckable="True"
+                          Click="Menu_Editing_Click"/>
+                <MenuItem x:Name="MenuMetrics" Header="{DynamicResource Menu_Metrics}" IsCheckable="True"
+                          Click="Menu_Metrics_Click"/>
+                <Separator/>
+                <MenuItem x:Name="MenuLanguage" Header="{DynamicResource Menu_Language}">
+                    <MenuItem x:Name="MenuLangSpanish" Header="{DynamicResource Lang_Spanish}" IsCheckable="True"
+                              Tag="Spanish" Click="Menu_Language_Click"/>
+                    <MenuItem x:Name="MenuLangEnglish" Header="{DynamicResource Lang_English}" IsCheckable="True"
+                              Tag="English" Click="Menu_Language_Click"/>
+                </MenuItem>
+                <Separator/>
+                <MenuItem Header="{DynamicResource Menu_Reset}" InputGestureText="Ctrl+Alt+R"
+                          Click="Menu_Reset_Click"/>
+                <MenuItem Header="{DynamicResource Menu_Save}" Click="Menu_Save_Click"/>
+                <MenuItem Header="{DynamicResource Menu_Exit}" InputGestureText="Ctrl+Alt+Q" Click="Menu_Exit_Click"/>
+            </ContextMenu>
+        </Grid.ContextMenu>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- HUD de métricas. Es independiente del canvas de teclas: ocultarlo no mueve el layout. -->
+        <Border x:Name="HudBar"
+                Grid.Row="0"
+                Background="#CC0E1118"
+                BorderBrush="#33FFFFFF"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="10,6"
+                Margin="0,0,0,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel x:Name="TotalGroup" Orientation="Horizontal">
+                        <TextBlock Text="{DynamicResource Hud_Total}" FontSize="9" Foreground="#8FFFFFFF"
+                                   FontFamily="Segoe UI" VerticalAlignment="Bottom" Margin="0,0,4,1"/>
+                        <TextBlock x:Name="TotalText" Text="0" FontSize="16" FontWeight="Bold"
+                                   Foreground="White" FontFamily="Consolas"/>
+                    </StackPanel>
+
+                    <TextBlock Text="{DynamicResource Hud_Kps}" FontSize="9" Foreground="#8FFFFFFF"
+                               FontFamily="Segoe UI" VerticalAlignment="Bottom" Margin="12,0,4,1"/>
+                    <TextBlock x:Name="KpsText" Text="0.0" FontSize="16" FontWeight="Bold"
+                               Foreground="#FF53D8FF" FontFamily="Consolas"/>
+
+                    <StackPanel x:Name="PeakGroup" Orientation="Horizontal">
+                        <TextBlock Text="{DynamicResource Hud_Peak}" FontSize="9" Foreground="#8FFFFFFF"
+                                   FontFamily="Segoe UI" VerticalAlignment="Bottom" Margin="12,0,4,1"/>
+                        <TextBlock x:Name="PeakText" Text="0.0" FontSize="16" FontWeight="Bold"
+                                   Foreground="#FFFF4FD8" FontFamily="Consolas"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="FileLabel" Text="" FontSize="10" FontWeight="SemiBold"
+                               Foreground="#B3FFFFFF" HorizontalAlignment="Right" FontFamily="Segoe UI"/>
+                    <TextBlock x:Name="ModeText" Text="{DynamicResource Mode_Game}" FontSize="9"
+                               Foreground="#80FFFFFF" HorizontalAlignment="Right" FontFamily="Segoe UI"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Teclas: posicionadas de forma absoluta, sin layout automático por frame. -->
+        <Canvas x:Name="KeysCanvas" Grid.Row="1" ClipToBounds="False"
+                HorizontalAlignment="Left" VerticalAlignment="Top"/>
+
+        <!-- Guía visual del modo edición. No recibe hit-tests para no estorbar el arrastre. -->
+        <Border x:Name="EditOverlay" Grid.RowSpan="2"
+                Visibility="Collapsed"
+                BorderBrush="#88FFC145" BorderThickness="1"
+                Background="#10FFC145"
+                CornerRadius="6"
+                IsHitTestVisible="False">
+            <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center" Margin="12,4,12,4">
+                <TextBlock Text="{DynamicResource Edit_Banner}"
+                           FontSize="10" FontWeight="SemiBold" Foreground="#FFFFC145"
+                           TextWrapping="Wrap" TextAlignment="Center"
+                           HorizontalAlignment="Center" FontFamily="Segoe UI"/>
+                <TextBlock Text="{DynamicResource Edit_Hint}"
+                           FontSize="9" Foreground="#B3FFFFFF"
+                           TextWrapping="Wrap" TextAlignment="Center"
+                           HorizontalAlignment="Center" FontFamily="Segoe UI"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Pie de estado (solo visible al editar) -->
+        <Border x:Name="StatusBar" Grid.Row="1" VerticalAlignment="Bottom"
+                Background="#AA0E1118" CornerRadius="6" Padding="8,3"
+                Visibility="Collapsed" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="StatusText" Text="{DynamicResource Status_Ready}" FontSize="9"
+                           Foreground="#B3FFFFFF" FontFamily="Segoe UI"/>
+                <TextBlock Text="  ·  " FontSize="9" Foreground="#55FFFFFF"/>
+                <TextBlock x:Name="ClickThroughText" Text="" FontSize="9"
+                           Foreground="#B3FFFFFF" FontFamily="Segoe UI"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Barra de movimiento: solo aparece en modo mover. -->
+        <Border x:Name="MoveBar" Grid.RowSpan="2"
+                VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                Margin="0,0,0,6"
+                Background="#F20E1118"
+                BorderBrush="#FF53D8FF" BorderThickness="1"
+                CornerRadius="8" Padding="10,6"
+                Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal">
+                <StackPanel x:Name="MoveHint" VerticalAlignment="Center" Margin="0,0,12,0"
+                            MaxWidth="230">
+                    <TextBlock Text="{DynamicResource Move_Title}" FontSize="10" FontWeight="SemiBold"
+                               Foreground="#FF53D8FF" FontFamily="Segoe UI"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Text="{DynamicResource Move_Hint}"
+                               FontSize="9" Foreground="#B3FFFFFF" FontFamily="Segoe UI"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="MoveFixButton" Content="{DynamicResource Move_Fix}"
+                            Click="MoveFix_Click"
+                            Background="#FF2C3544" BorderBrush="#FF53D8FF"
+                            Padding="10,4" Margin="0,0,6,0"/>
+                    <Button x:Name="MoveCancelButton" Content="{DynamicResource Move_Cancel}"
+                            Click="MoveCancel_Click"
+                            Background="#FF1B2330" BorderBrush="#FF2E3644"
+                            Padding="10,4"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

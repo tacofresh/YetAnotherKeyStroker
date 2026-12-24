@@ -1,0 +1,86 @@
+using System.Windows;
+using System.Windows.Threading;
+using KeyOverlay.App.Diagnostics;
+
+namespace KeyOverlay.App;
+
+/// <summary>
+/// Punto de entrada. No usa StartupUri: la ventana del overlay y el panel de
+/// configuración se crean a mano para controlar el orden de arranque (hook antes
+/// que el primer frame) y el cierre explícito.
+/// </summary>
+public partial class App : Application
+{
+    private OverlayWindow? _overlay;
+    private SettingsWindow? _settingsWindow;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+        DispatcherUnhandledException += (_, args) =>
+        {
+            ReportError("UI", args.Exception);
+            args.Handled = true;
+        };
+
+        // Los otros dos caminos por los que puede morir la app sin pasar por el
+        // hilo de UI. Sin esto, un fallo en el hook o en un hilo del pool cierra
+        // el proceso sin dejar rastro.
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            ErrorLog.Write("AppDomain", args.ExceptionObject as Exception);
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            ErrorLog.Write("Task", args.Exception);
+            args.SetObserved();
+        };
+
+        _overlay = new OverlayWindow();
+        _overlay.OpenSettingsRequested += ShowSettings;
+        _overlay.ExitRequested += Shutdown;
+        _overlay.Show();
+    }
+
+    /// <summary>
+    /// Muestra un diálogo escueto y guarda la traza completa en error.log: la
+    /// pila no cabe (ni ayuda) en un MessageBox, pero sí en el archivo.
+    /// </summary>
+    private static void ReportError(string source, Exception exception)
+    {
+        string log = ErrorLog.Write(source, exception);
+        MessageBox.Show(
+            "Error inesperado:\n" + exception.Message +
+            "\n\nDetalles técnicos en:\n" + log,
+            "Key Overlay",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+    }
+
+    private void ShowSettings(SettingsTab tab)
+    {
+        if (_overlay is null) return;
+
+        if (_settingsWindow is null)
+        {
+            _settingsWindow = new SettingsWindow(_overlay, tab);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
+        }
+        else
+        {
+            _settingsWindow.SelectTab(tab);
+            _settingsWindow.Activate();
+        }
+
+        _settingsWindow.Focus();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _overlay?.Close();
+        base.OnExit(e);
+    }
+}

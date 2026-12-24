@@ -1,0 +1,72 @@
+{
+  "Version": 1,
+  "Name": "DFJK",
+  "ResetHotkey": "Ctrl+Alt+R",
+  "IgnoreHotkeyModifierKeys": true,
+  "CaptureMouseButtons": true,
+  "Keys": [
+    {
+      "VirtualKey": 68,
+      "Label": "D",
+      "Color": "#FF53D8FF",
+      "X": 0,
+      "Y": 0,
+      "Width": 64,
+      "Height": 64,
+      "CornerRadius": 12
+    },
+    {
+      "VirtualKey": 70,
+      "Label": "F",
+      "Color": "#FFFF4FD8",
+      "X": 74,
+      "Y": 0,
+      "Width": 64,
+      "Height": 64,
+      "CornerRadius": 12
+    },
+    {
+      "VirtualKey": 74,
+      "Label": "J",
+      "Color": "#FFFF4FD8",
+      "X": 148,
+      "Y": 0,
+      "Width": 64,
+      "Height": 64,
+      "CornerRadius": 12
+    },
+    {
+      "VirtualKey": 75,
+      "Label": "K",
+      "Color": "#FF53D8FF",
+      "X": 222,
+      "Y": 0,
+      "Width": 64,
+      "Height": 64,
+      "CornerRadius": 12
+    }
+  ],
+  "Animation": {
+    "Mode": "ScrollingLane",
+    "TargetFps": 120,
+    "PulseDecaySeconds": 0.22,
+    "GlowStrength": 1,
+    "ScalePopAmount": 0.16,
+    "ScalePopDecay": 9,
+    "ScalePopFrequency": 18,
+    "RippleDuration": 0.42,
+    "RippleMaxScale": 1.85,
+    "LaneGrowthSpeed": 260,
+    "LaneMaxHeight": 96,
+    "LaneShaftHeight": 110,
+    "LaneScrollSpeed": 620,
+    "LaneFadeSeconds": 0.24,
+    "ShowLabels": true,
+    "ShowCounters": true,
+    "ShowKps": true,
+    "BackgroundOpacity": 0.34,
+    "BackgroundColor": "#FF0E1118",
+    "ChromaKeyEnabled": false,
+    "ChromaKeyColor": "#FF00FF00"
+  }
+}

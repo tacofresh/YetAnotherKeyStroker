@@ -1,0 +1,568 @@
+<Window x:Class="KeyOverlay.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource Settings_Title}"
+        Width="620" Height="760"
+        MinWidth="560" MinHeight="560"
+        Background="#FF12161D"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResizeWithGrip"
+        FontFamily="Segoe UI">
+
+    <Window.Resources>
+        <Style x:Key="TabItemStyle" TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+            <Setter Property="Padding" Value="14,7"/>
+        </Style>
+
+        <Style x:Key="SliderRow" TargetType="Grid">
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Encabezado: perfil activo -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="{DynamicResource Sec_Profile}" Style="{StaticResource SectionHeader}" Margin="0,0,0,4"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="ProfileCombo" Grid.Column="0"
+                              DisplayMemberPath="Name"
+                              SelectionChanged="ProfileCombo_SelectionChanged"/>
+                    <Button x:Name="ReloadButton" Grid.Column="1" Content="{DynamicResource Btn_Reload}"
+                            Click="ReloadButton_Click" Margin="6,0,0,0"/>
+                    <Button x:Name="SaveButton" Grid.Column="2" Content="{DynamicResource Btn_Save}"
+                            FontWeight="SemiBold" Click="Save_Click" Margin="6,0,0,0"/>
+                </Grid>
+                <!-- Texto relleno por código (Loc.F con la tecla de reinicio actual). -->
+                <TextBlock x:Name="HotkeyLabel" Text=""
+                           FontSize="10" Foreground="#8FFFFFFF" Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="12,0,0,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <CheckBox x:Name="ClickThroughCheck" Content="{DynamicResource Chk_ClickThrough}"
+                              Checked="ClickThrough_Changed" Unchecked="ClickThrough_Changed"
+                              Margin="0,0,12,0"/>
+                    <CheckBox x:Name="EditingCheck" Content="{DynamicResource Chk_Editing}"
+                              Checked="Editing_Changed" Unchecked="Editing_Changed"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                    <TextBlock Text="{DynamicResource Label_Language}" VerticalAlignment="Center"
+                               FontSize="10" Foreground="#8FFFFFFF" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="LanguageCombo" Width="110"
+                              SelectionChanged="Language_Changed">
+                        <ComboBoxItem Content="{DynamicResource Lang_Spanish}" Tag="Spanish"/>
+                        <ComboBoxItem Content="{DynamicResource Lang_English}" Tag="English"/>
+                    </ComboBox>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <TabControl x:Name="Tabs" Grid.Row="1" Background="Transparent" BorderThickness="0">
+            <TabItem Header="{DynamicResource Tab_Visual}" Style="{StaticResource TabItemStyle}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,4,0">
+                    <StackPanel>
+
+                        <TextBlock Text="{DynamicResource Sec_Presentation}" Style="{StaticResource SectionHeader}" Margin="0,0,0,6"/>
+
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_AnimEngine}" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="ModeCombo" SelectionChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_Fps}" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="FpsCombo" Width="120" SelectionChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock x:Name="OpacityLabel" Text="{DynamicResource Lbl_Opacity}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_CornerRadius}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="RadiusSlider" Width="150" Minimum="0" Maximum="48"
+                                        TickFrequency="1" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Glow / pulse -->
+                        <TextBlock Text="{DynamicResource Sec_Glow}" Style="{StaticResource SectionHeader}"/>
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_Glow}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="GlowSlider" Minimum="0" Maximum="2"
+                                        TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_PulseDecay}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="PulseDecaySlider" Minimum="0.02" Maximum="1.5"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Scale pop -->
+                        <TextBlock Text="{DynamicResource Sec_Pop}" Style="{StaticResource SectionHeader}"/>
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_PopAmount}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="PopAmountSlider" Minimum="0" Maximum="0.8"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_Ripple}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="RippleSlider" Minimum="0.05" Maximum="1.5"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Lane -->
+                        <TextBlock Text="{DynamicResource Sec_Lane}" Style="{StaticResource SectionHeader}"/>
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_LaneSpeed}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="LaneSpeedSlider" Minimum="60" Maximum="900"
+                                        TickFrequency="10" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_LaneScroll}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="LaneScrollSlider" Minimum="60" Maximum="1600"
+                                        TickFrequency="10" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_LaneHeight}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="LaneHeightSlider" Minimum="10" Maximum="220"
+                                        TickFrequency="2" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_LaneFade}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="LaneFadeSlider" Minimum="0" Maximum="1"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Motores adicionales -->
+                        <TextBlock Text="{DynamicResource Sec_Neon}" Style="{StaticResource SectionHeader}"/>
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_NeonDuration}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="NeonDurationSlider" Minimum="0.1" Maximum="1.5"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_NeonScale}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="NeonScaleSlider" Minimum="0" Maximum="1.5"
+                                        TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{DynamicResource Sec_Impact}" Style="{StaticResource SectionHeader}"/>
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_ShakeAmount}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="ShakeAmountSlider" Minimum="0" Maximum="20"
+                                        TickFrequency="0.5" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_ShakeFreq}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="ShakeFrequencySlider" Minimum="10" Maximum="120"
+                                        TickFrequency="2" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{DynamicResource Sec_Fill}" Style="{StaticResource SectionHeader}"/>
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_FillRise}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="FillRiseSlider" Minimum="0.03" Maximum="1.5"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_FillFade}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="FillFadeSlider" Minimum="0.03" Maximum="1.5"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{DynamicResource Sec_Flash}" Style="{StaticResource SectionHeader}"/>
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_FlashDecay}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="FlashDecaySlider" Minimum="0.02" Maximum="0.6"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_FlashStrength}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="FlashStrengthSlider" Minimum="0" Maximum="1"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{DynamicResource Sec_Sweep}" Style="{StaticResource SectionHeader}"/>
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_SweepDuration}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="SweepDurationSlider" Minimum="0.1" Maximum="1.5"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_SweepWidth}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="SweepWidthSlider" Minimum="0.1" Maximum="1"
+                                        TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{DynamicResource Sec_Heartbeat}" Style="{StaticResource SectionHeader}"/>
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_HeartbeatPeriod}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="HeartbeatPeriodSlider" Minimum="0.25" Maximum="2"
+                                        TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_HeartbeatStrength}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="HeartbeatStrengthSlider" Minimum="0" Maximum="2"
+                                        TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Texto -->
+                        <TextBlock Text="{DynamicResource Sec_Typography}" Style="{StaticResource SectionHeader}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <CheckBox x:Name="LabelsCheck" Content="{DynamicResource Chk_Labels}"
+                                      Checked="Visual_Changed" Unchecked="Visual_Changed" Margin="0,0,14,0"/>
+                            <CheckBox x:Name="CountersCheck" Content="{DynamicResource Chk_Counters}"
+                                      Checked="Visual_Changed" Unchecked="Visual_Changed" Margin="0,0,14,0"/>
+                            <CheckBox x:Name="KpsCheck" Content="{DynamicResource Chk_Kps}"
+                                      Checked="Visual_Changed" Unchecked="Visual_Changed"/>
+                        </StackPanel>
+
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_LabelFont}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="LabelFontSlider" Minimum="8" Maximum="64"
+                                        TickFrequency="1" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_FooterFont}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="FooterFontSlider" Minimum="6" Maximum="32"
+                                        TickFrequency="1" IsSnapToTickEnabled="True"
+                                        ValueChanged="Visual_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lbl_LabelColor}" VerticalAlignment="Center"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,6,0"/>
+                            <TextBox x:Name="LabelColorBox" Grid.Column="1" TextChanged="Visual_Changed"
+                                     Margin="0,0,12,0"/>
+                            <TextBlock Grid.Column="2" Text="{DynamicResource Lbl_FooterColor}" VerticalAlignment="Center"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,6,0"/>
+                            <TextBox x:Name="FooterColorBox" Grid.Column="3" TextChanged="Visual_Changed"/>
+                        </Grid>
+
+                        <!-- HUD -->
+                        <TextBlock Text="{DynamicResource Sec_Hud}" Style="{StaticResource SectionHeader}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <CheckBox x:Name="MetricsCheck" Content="{DynamicResource Chk_ShowHud}"
+                                      Checked="Metrics_Changed" Unchecked="Metrics_Changed" Margin="0,0,14,0"/>
+                            <CheckBox x:Name="TotalCheck" Content="{DynamicResource Hud_Total}"
+                                      Checked="Visual_Changed" Unchecked="Visual_Changed" Margin="0,0,14,0"/>
+                            <CheckBox x:Name="PeakCheck" Content="{DynamicResource Hud_Peak}"
+                                      Checked="Visual_Changed" Unchecked="Visual_Changed"/>
+                        </StackPanel>
+
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lbl_HudBackground}" VerticalAlignment="Center"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,6,0"/>
+                            <TextBox x:Name="HudColorBox" Grid.Column="1" TextChanged="Visual_Changed"
+                                     Margin="0,0,12,0"/>
+                            <TextBlock Grid.Column="2" x:Name="HudOpacityLabel" Text="{DynamicResource Lbl_HudOpacity}" VerticalAlignment="Center"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,6,0"/>
+                            <Slider x:Name="HudOpacitySlider" Grid.Column="3" Minimum="0.05" Maximum="1"
+                                    TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                    ValueChanged="Visual_Changed"/>
+                        </Grid>
+
+                        <!-- OBS -->
+                        <TextBlock Text="{DynamicResource Sec_Capture}" Style="{StaticResource SectionHeader}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <CheckBox x:Name="ChromaCheck" Content="{DynamicResource Chk_Chroma}"
+                                      Checked="Chroma_Changed" Unchecked="Chroma_Changed" Margin="0,0,14,0"/>
+                            <TextBox x:Name="ChromaColorBox" Width="110" TextChanged="Visual_Changed"/>
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource Hint_Chroma}"
+                                   FontSize="10" Foreground="#8FFFFFFF" TextWrapping="Wrap"/>
+
+                        <TextBlock Text="{DynamicResource Sec_Input}" Style="{StaticResource SectionHeader}"/>
+                        <CheckBox x:Name="MouseCheck" Content="{DynamicResource Chk_Mouse}"
+                                  Checked="Visual_Changed" Unchecked="Visual_Changed"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{DynamicResource Tab_Size}" Style="{StaticResource TabItemStyle}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,4,0">
+                    <StackPanel>
+
+                        <TextBlock Text="{DynamicResource Sec_Scale}" Style="{StaticResource SectionHeader}" Margin="0,0,0,6"/>
+                        <TextBlock Text="{DynamicResource Hint_Scale}"
+                                   FontSize="10" Foreground="#8FFFFFFF" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Button Content="100 %" Tag="1" Click="ScalePreset_Click"/>
+                            <Button Content="125 %" Tag="1.25" Click="ScalePreset_Click"/>
+                            <Button Content="150 %" Tag="1.5" Click="ScalePreset_Click"/>
+                            <Button Content="200 %" Tag="2" Click="ScalePreset_Click"/>
+                            <Button Content="300 %" Tag="3" Click="ScalePreset_Click"/>
+                        </StackPanel>
+
+                        <TextBlock x:Name="ScaleLabel" Text="" Style="{StaticResource FieldLabel}"/>
+                        <Slider x:Name="ScaleSlider" Minimum="25" Maximum="400"
+                                TickFrequency="5" IsSnapToTickEnabled="True"
+                                ValueChanged="Size_Changed" Margin="0,0,0,12"/>
+
+                        <TextBlock Text="{DynamicResource Sec_Padding}" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock x:Name="PaddingLabel" Text="" Style="{StaticResource FieldLabel}"/>
+                        <Slider x:Name="PaddingSlider" Minimum="0" Maximum="120"
+                                TickFrequency="2" IsSnapToTickEnabled="True"
+                                ValueChanged="Size_Changed" Margin="0,0,0,12"/>
+
+                        <TextBlock Text="{DynamicResource Sec_Canvas}" Style="{StaticResource SectionHeader}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <CheckBox x:Name="AutoCanvasCheck" Content="{DynamicResource Chk_AutoCanvas}"
+                                      Checked="AutoCanvas_Changed" Unchecked="AutoCanvas_Changed"/>
+                        </StackPanel>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Lbl_Width}" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="CanvasWidthBox" TextChanged="CanvasSize_TextChanged"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{DynamicResource Lbl_Height}" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="CanvasHeightBox" TextChanged="CanvasSize_TextChanged"/>
+                            </StackPanel>
+                            <Button Grid.Column="2" Content="{DynamicResource Btn_FitContent}"
+                                    VerticalAlignment="Bottom" Click="FitContent_Click" Margin="12,0,0,0"/>
+                        </Grid>
+
+                        <TextBlock x:Name="CanvasInfoLabel" Text="" FontSize="10"
+                                   Foreground="#8FFFFFFF" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                        <TextBlock Text="{DynamicResource Sec_Distribution}" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock x:Name="LayoutInfoLabel" Text="" FontSize="10"
+                                   Foreground="#8FFFFFFF" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <Button Content="{DynamicResource Btn_CenterLayout}" Click="CenterLayout_Click"
+                                HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{DynamicResource Tab_Keys}" Style="{StaticResource TabItemStyle}">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <TextBlock Text="{DynamicResource Sec_GameMode}" Style="{StaticResource SectionHeader}" Margin="0,0,0,6"/>
+                        <TextBlock Text="{DynamicResource Hint_GameMode}"
+                                   FontSize="10" Foreground="#8FFFFFFF" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <WrapPanel x:Name="GameModePanel" Margin="0,0,0,10"/>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <ListBox x:Name="KeysList" Grid.Column="0"
+                                 Background="#FF1B2029" Foreground="White"
+                                 BorderBrush="#FF2E3644"
+                                 SelectionChanged="KeysList_SelectionChanged"
+                                 DisplayMemberPath="Summary"/>
+
+                        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="12,0,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="SelectedKeyLabel" Text="{DynamicResource Lbl_SelectKey}"
+                                           Style="{StaticResource SectionHeader}" Margin="0,0,0,6"/>
+
+                                <TextBlock Text="{DynamicResource Lbl_VisibleLabel}"
+                                           Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="LabelBox" TextChanged="KeyField_Changed" Margin="0,0,0,8"/>
+
+                                <TextBlock Text="{DynamicResource Lbl_ColorHex}" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="ColorBox" TextChanged="ColorBox_TextChanged" Margin="0,0,0,8"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                        <TextBlock Text="{DynamicResource Lbl_Width}" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="WidthBox" TextChanged="KeyField_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{DynamicResource Lbl_Height}" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="HeightBox" TextChanged="KeyField_Changed"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                        <TextBlock Text="{DynamicResource Lbl_PositionX}" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="XBox" TextChanged="KeyField_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{DynamicResource Lbl_PositionY}" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="YBox" TextChanged="KeyField_Changed"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="{DynamicResource Lbl_KeyRadius}" Style="{StaticResource FieldLabel}"/>
+                                <Slider x:Name="KeyRadiusSlider" Minimum="0" Maximum="48"
+                                        TickFrequency="1" IsSnapToTickEnabled="True"
+                                        ValueChanged="KeyRadius_Changed" Margin="0,0,0,10"/>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="{DynamicResource Btn_ApplyColorAll}" Click="ApplyColorToAll_Click"/>
+                                    <Button Content="{DynamicResource Btn_ResetCounters}" Click="ResetCounters_Click"/>
+                                </StackPanel>
+
+                                <TextBlock Text="{DynamicResource Hint_DragKeys}"
+                                           FontSize="10" Foreground="#8FFFFFFF" TextWrapping="Wrap"
+                                           Margin="0,10,0,0"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="{DynamicResource Btn_SaveProfile}" Click="Save_Click" FontWeight="SemiBold"/>
+            <Button Content="{DynamicResource Btn_Close}" Click="Close_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>
