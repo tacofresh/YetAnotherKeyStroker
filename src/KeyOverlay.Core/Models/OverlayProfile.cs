@@ -263,11 +263,23 @@ public sealed class AppSettings
     public string? ActiveProfile { get; set; }
     public double? WindowLeft { get; set; }
     public double? WindowTop { get; set; }
-    public bool ClickThrough { get; set; } = true;
+    /// <summary>
+    /// Click-through: llega desactivado a propósito. La primera vez que se abre
+    /// el programa el usuario necesita poder hacer clic en el overlay para
+    /// descubrir el menú; si la ventana ignorase el ratón no habría forma de
+    /// llegar a la configuración sin conocer los atajos.
+    /// </summary>
+    public bool ClickThrough { get; set; }
     public bool MetricsVisible { get; set; } = true;
 
     /// <summary>Idioma de la interfaz: "Spanish" (por defecto) o "English".</summary>
     public string? Language { get; set; }
+
+    /// <summary>
+    /// Última versión cuya actualización descartó el usuario («Volver»). No se
+    /// vuelve a avisar de ella, pero sí de cualquier versión posterior.
+    /// </summary>
+    public string? DismissedVersion { get; set; }
 
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 }

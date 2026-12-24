@@ -50,6 +50,9 @@
                 <MenuItem Header="{DynamicResource Menu_Reset}" InputGestureText="Ctrl+Alt+R"
                           Click="Menu_Reset_Click"/>
                 <MenuItem Header="{DynamicResource Menu_Save}" Click="Menu_Save_Click"/>
+                <Separator/>
+                <MenuItem x:Name="MenuUpdate" Header="{DynamicResource Menu_Update}"
+                          Click="Menu_Update_Click"/>
                 <MenuItem Header="{DynamicResource Menu_Exit}" InputGestureText="Ctrl+Alt+Q" Click="Menu_Exit_Click"/>
             </ContextMenu>
         </Grid.ContextMenu>
@@ -137,6 +140,27 @@
                 <TextBlock Text="  ·  " FontSize="9" Foreground="#55FFFFFF"/>
                 <TextBlock x:Name="ClickThroughText" Text="" FontSize="9"
                            Foreground="#B3FFFFFF" FontFamily="Segoe UI"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Aviso de click-through: recuerda los atajos justo cuando el ratón deja
+             de llegar al overlay. No recibe hit-tests para no estorbar el menú. -->
+        <Border x:Name="ClickThroughHint" Grid.Row="1"
+                VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                Margin="0,0,0,6"
+                Background="#F20E1118"
+                BorderBrush="#FF53D8FF" BorderThickness="1"
+                CornerRadius="8" Padding="10,6"
+                MaxWidth="300"
+                IsHitTestVisible="False"
+                Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Hint_ClickThroughTitle}"
+                           FontSize="10" FontWeight="SemiBold" Foreground="#FF53D8FF"
+                           FontFamily="Segoe UI" TextWrapping="Wrap"/>
+                <TextBlock Text="{DynamicResource Hint_ClickThroughBody}"
+                           FontSize="9" Foreground="#B3FFFFFF"
+                           FontFamily="Segoe UI" TextWrapping="Wrap" Margin="0,2,0,0"/>
             </StackPanel>
         </Border>
 

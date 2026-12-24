@@ -161,6 +161,8 @@
     <sys:String x:Key="Menu_Metrics">Mostrar métricas</sys:String>
     <sys:String x:Key="Menu_Reset">Reiniciar contadores</sys:String>
     <sys:String x:Key="Menu_Save">Guardar perfil</sys:String>
+    <sys:String x:Key="Menu_Update">Buscar actualizaciones…</sys:String>
+    <sys:String x:Key="Menu_UpdateAvailable">Actualización disponible (v{0})…</sys:String>
     <sys:String x:Key="Menu_Exit">Salir</sys:String>
     <sys:String x:Key="Menu_Language">Idioma</sys:String>
     <sys:String x:Key="Lang_Spanish">Español</sys:String>
@@ -187,6 +189,10 @@
     <sys:String x:Key="Move_Fix">Fijar aquí</sys:String>
     <sys:String x:Key="Move_Cancel">Cancelar</sys:String>
 
+    <!-- Aviso de click-through -->
+    <sys:String x:Key="Hint_ClickThroughTitle">CONTROLES DEL OVERLAY</sys:String>
+    <sys:String x:Key="Hint_ClickThroughBody">Clic izquierdo abre el menú · Ctrl+Alt+C activa el click-through (el ratón deja de llegar aquí) · Ctrl+Alt+S abre el panel.</sys:String>
+
     <!-- Avisos -->
     <sys:String x:Key="Common_OK">Aceptar</sys:String>
     <sys:String x:Key="Common_Cancel">Cancelar</sys:String>
@@ -197,5 +203,19 @@
     <sys:String x:Key="Msg_InvalidColor">Color inválido. Usa #RRGGBB o #AARRGGBB.</sys:String>
     <sys:String x:Key="Msg_HookFailed">No se pudo instalar el hook global de entrada.&#10;&#10;{0}</sys:String>
     <sys:String x:Key="Msg_Unexpected">Error inesperado:&#10;{0}&#10;&#10;Detalles técnicos en:&#10;{1}</sys:String>
+
+    <!-- Actualizaciones -->
+    <sys:String x:Key="Update_Title">Actualización disponible</sys:String>
+    <sys:String x:Key="Update_Headline">Hay una versión nueva de Key Overlay</sys:String>
+    <sys:String x:Key="Update_Version">Instalada: v{0}  ·  Nueva: v{1}</sys:String>
+    <sys:String x:Key="Update_Changelog">NOVEDADES</sys:String>
+    <sys:String x:Key="Update_NoChangelog">Esta versión no trae notas publicadas.</sys:String>
+    <sys:String x:Key="Update_Download">Actualizar ahora</sys:String>
+    <sys:String x:Key="Update_GitHub">Ver en GitHub</sys:String>
+    <sys:String x:Key="Update_HintFull">Se descargará el paquete autocontenido. Descomprime el ZIP y sustituye tu KeyOverlay.exe.</sys:String>
+    <sys:String x:Key="Update_HintSmall">Se descargará el paquete ligero. Necesita el .NET 8 Desktop Runtime instalado.</sys:String>
+    <sys:String x:Key="Update_UpToDate">Ya tienes la última versión publicada.</sys:String>
+    <sys:String x:Key="Update_Available">Hay una versión nueva: v{0}.&#10;&#10;Clic izquierdo sobre el overlay → Buscar actualizaciones para ver las novedades y descargarla.</sys:String>
+    <sys:String x:Key="Msg_OpenLinkFailed">No se pudo abrir el navegador. El enlace queda copiado al portapapeles:&#10;&#10;{0}</sys:String>
 
 </ResourceDictionary>

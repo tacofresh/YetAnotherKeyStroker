@@ -39,7 +39,8 @@ Para abrirlo: **Más información → Ejecutar de todas formas**. Si prefieres n
   ascendente, destello, barrido de luz y latido.
 - **Modos de juego de 1K a 12K** con un clic, más presets DFJK, WASD y ZXNM.
 - **Click-through real**: el ratón atraviesa el overlay y la ventana nunca roba el foco
-  al juego.
+  al juego. Arranca **desactivado** para que puedas hacer clic y configurarlo, y se
+  alterna con `Ctrl+Alt+C` o desde el menú.
 - **Listo para OBS**: transparencia real con `AllowsTransparency`, o fondo chroma key
   sólido configurable si prefieres ese flujo.
 - **Panel de configuración** en tres pestañas (Visual, Tamaño, Teclas) con
@@ -79,6 +80,23 @@ de frames, así que se ven igual a 60, 144 o 240 fps.
 
 Los atajos no usan `RegisterHotKey`: se detectan observando el flujo del hook, así que
 la combinación **sigue llegando al juego**.
+
+## Actualizaciones
+
+El programa consulta el último release de este repositorio **una vez al arrancar**. Si
+hay una versión más nueva, muestra un aviso con el número de versión y la ruta al menú.
+Desde el menú contextual, **Buscar actualizaciones…** abre el changelog completo con dos
+botones:
+
+- **Actualizar ahora**: abre la descarga del paquete correspondiente.
+- **Ver en GitHub**: abre la página del release en el navegador.
+
+La comprobación no envía nada del equipo: solo una petición `GET` al release público y
+sin token. No se repite durante la sesión y no hay sondeos periódicos. Si la descartas,
+no vuelve a avisar de esa versión, pero sí de las siguientes.
+
+La actualización se instala a mano: descomprimes el ZIP y sustituyes tu `KeyOverlay.exe`
+(o la carpeta entera). Los perfiles de `%APPDATA%\KeyOverlay\` se conservan.
 
 ## Requisitos
 

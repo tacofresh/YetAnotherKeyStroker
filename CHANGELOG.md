@@ -7,9 +7,35 @@ y versionado [SemVer](https://semver.org/lang/es/).
 
 ### Añadido
 
-- Atajo `Ctrl+Alt+C` para alternar el click-through sin abrir ningún panel. Es la
+- **Comprobador de actualizaciones**: al arrancar se consulta el último release de
+  GitHub y, si hay una versión más nueva, aparece un aviso con la versión y la ruta
+  al menú. Desde *Buscar actualizaciones…* se abre una ventana con el changelog
+  completo y dos botones: **Actualizar ahora** (descarga el paquete) y **Ver en
+  GitHub**. Una versión descartada no vuelve a avisar, pero sí cualquier posterior.
+- **Atajo `Ctrl+Alt+C`** para alternar el click-through sin abrir ningún panel. Es la
   vía rápida cuando el ratón atraviesa el overlay y no se puede llegar al menú
   contextual; el atajo aparece también en el menú junto a la entrada *Click-through*.
+- **Banda de controles** sobre el overlay: recuerda el clic izquierdo, `Ctrl+Alt+C` y
+  `Ctrl+Alt+S`. Sale con el primer clic de la sesión y cada vez que queda activo el
+  click-through; se retira sola a los 4 segundos o en cuanto pulsas una tecla del
+  perfil, para no molestar mientras juegas.
+
+### Corregido
+
+- En el primer arranque el overlay llegaba con el click-through **activado**, así que
+  el ratón lo atravesaba y no había forma de abrir el menú contextual ni el panel sin
+  conocer de antemano los atajos. Ahora arranca **desactivado** y el primer clic
+  izquierdo funciona directamente.
+- Los avisos del menú contextual que se generan por código (estado de click-through,
+  modo edición, métricas, idioma y actualización disponible) no se reescribían al
+  cambiar de idioma en caliente; ahora se refrescan al instante.
+
+### Cambiado
+
+- La versión del ejecutable se toma del ensamblado (`1.0.1`) para poder compararla
+  con la etiqueta del release de GitHub.
+- El menú contextual incorpora la entrada *Buscar actualizaciones…* después de
+  *Guardar perfil*.
 
 ## [1.0.0] — 2026-12-24
 

@@ -11,6 +11,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>KeyOverlay</AssemblyName>
     <RootNamespace>KeyOverlay.App</RootNamespace>
+    <!-- La comparación con el último release de GitHub usa esta versión. -->
+    <Version>1.0.1</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <PublishSingleFile>false</PublishSingleFile>
   </PropertyGroup>

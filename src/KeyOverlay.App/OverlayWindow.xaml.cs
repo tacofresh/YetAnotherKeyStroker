@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using KeyOverlay.App.Interop;
 using KeyOverlay.App.Localization;
 using KeyOverlay.App.Rendering;
@@ -12,6 +13,7 @@ using KeyOverlay.Core.Input;
 using KeyOverlay.Core.Models;
 using KeyOverlay.Core.Stats;
 using KeyOverlay.Core.Storage;
+using KeyOverlay.Core.Updates;
 using KeyBinding = KeyOverlay.Core.Models.KeyBinding;
 
 namespace KeyOverlay.App;
@@ -32,6 +34,9 @@ public enum SettingsTab
 public partial class OverlayWindow : Window
 {
     private const long MetricsRefreshTicks = 2; // el panel no necesita 240 Hz
+
+    /// <summary>Cuánto se queda la banda de atajos en pantalla.</summary>
+    private static readonly TimeSpan HotkeyHintDuration = TimeSpan.FromSeconds(4);
 
     private readonly InputEventQueue _queue = new();
     private readonly SessionMetrics _metrics = new() { KpsWindowTicks = Stopwatch.Frequency };
@@ -54,6 +59,15 @@ public partial class OverlayWindow : Window
 
     private bool _editing;
     private bool _clickThrough = true;
+    private DispatcherTimer? _hintTimer;
+
+    // Última release más nueva detectada (o sondeada desde el menú). Se guarda
+    // para no volver a consultar la API en cada apertura del menú.
+    private ReleaseInfo? _pendingRelease;
+
+    // El aviso de atajos se enseña una vez en el primer clic y otra al activar el
+    // click-through; este flag evita repetirlo en cada clic de la sesión.
+    private bool _firstClickHintShown;
     private KeyVisual? _dragTarget;
     private KeyBinding? _dragBinding;
     private Point _dragStart;
@@ -154,6 +168,10 @@ public partial class OverlayWindow : Window
         SetClickThrough(_clickThrough);
 
         Focusable = false;
+
+        // Una comprobación por sesión, en segundo plano: si GitHub no responde a
+        // tiempo, el usuario no se entera y el programa sigue como si nada.
+        CheckForUpdatesAsync(manual: false);
     }
 
     private void ApplyWindowPosition(AppSettings settings)
@@ -217,6 +235,10 @@ public partial class OverlayWindow : Window
         ModeText.Text = _editing ? Loc.T("Mode_Edit") : Loc.T("Mode_Game");
         FileLabel.Text = _profile.Name;
         SyncLanguageMenu();
+
+        // El encabezado de «Buscar actualizaciones» lo escribe el código cuando hay
+        // versión nueva, así que deja de seguir al DynamicResource: se reescribe.
+        UpdateMenuUpdateLabel();
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -536,6 +558,10 @@ public partial class OverlayWindow : Window
 
             if (!_animators.TryGetValue(evt.VirtualKey, out var animator)) continue;
 
+            // Una tecla mapeada en el perfil significa que el usuario ya está
+            // jugando: la banda de atajos sobra y se quita sin esperar al timer.
+            if (evt.Kind == InputEventKind.Down && _hintTimer is not null) HideHotkeyHint();
+
             var stats = _metrics.Get(evt.VirtualKey);
 
             if (evt.Kind == InputEventKind.Down)
@@ -585,6 +611,8 @@ public partial class OverlayWindow : Window
 
     public void SetClickThrough(bool enabled)
     {
+        bool changed = _clickThrough != enabled;
+
         _clickThrough = enabled;
         NativeMethods.SetClickThrough(this, enabled);
         NativeMethods.SetTopmost(this, true);
@@ -594,6 +622,39 @@ public partial class OverlayWindow : Window
         UpdateStatusText();
         UpdateStatusVisibility();
         Focusable = !enabled;
+
+        // El recordatorio de atajos se enseña al entrar en click-through: es el
+        // momento exacto en que el ratón deja de llegar al overlay y el menú
+        // contextual queda fuera de alcance.
+        if (changed && enabled) ShowHotkeyHint();
+        else if (changed && !enabled) HideHotkeyHint();
+    }
+
+    /// <summary>
+    /// Muestra la banda de atajos durante unos segundos. Si ya estaba visible se
+    /// reinicia la cuenta atrás, para que un doble Ctrl+Alt+C no la deje colgada.
+    /// </summary>
+    private void ShowHotkeyHint()
+    {
+        _hintTimer?.Stop();
+        ClickThroughHint.Visibility = Visibility.Visible;
+
+        var timer = new DispatcherTimer { Interval = HotkeyHintDuration };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (ReferenceEquals(_hintTimer, timer)) HideHotkeyHint();
+        };
+
+        _hintTimer = timer;
+        timer.Start();
+    }
+
+    private void HideHotkeyHint()
+    {
+        _hintTimer?.Stop();
+        _hintTimer = null;
+        ClickThroughHint.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>
@@ -707,6 +768,14 @@ public partial class OverlayWindow : Window
         // Con click-through activo el sistema no entrega clics al overlay: el menú
         // solo puede abrirse desde el atajo Ctrl+Alt+S.
         if (_clickThrough) return;
+
+        // El primer clic de la sesión explica los atajos: con el click-through
+        // desactivado por defecto es el camino más probable para llegar aquí.
+        if (!_firstClickHintShown)
+        {
+            _firstClickHintShown = true;
+            ShowHotkeyHint();
+        }
 
         OverlayMenu.PlacementTarget = Root;
         OverlayMenu.IsOpen = true;
@@ -871,6 +940,7 @@ public partial class OverlayWindow : Window
         MenuMetrics.IsChecked = MetricsPanelVisible;
 
         SyncLanguageMenu();
+        UpdateMenuUpdateLabel();
 
         if (!_gameModeMenuBuilt)
         {
@@ -967,6 +1037,113 @@ public partial class OverlayWindow : Window
     private void Menu_Reset_Click(object sender, RoutedEventArgs e) => ResetCounters();
 
     private void Menu_Save_Click(object sender, RoutedEventArgs e) => SaveProfile();
+
+    private void Menu_Update_Click(object sender, RoutedEventArgs e)
+    {
+        // El menú se cierra por su cuenta; la ventana se abre después para no
+        // reentrar en WPF mientras el popup sigue vivo.
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_pendingRelease is { } release) ShowUpdateWindow(release);
+            else CheckForUpdatesAsync(manual: true);
+        }));
+    }
+
+    /// <summary>
+    /// Consulta GitHub una vez por sesión. Al arrancar solo avisa con un diálogo
+    /// escueto; desde el menú abre la ventana con el changelog.
+    /// </summary>
+    public void CheckForUpdatesAsync(bool manual)
+    {
+        _ = CheckForUpdatesCoreAsync(manual);
+    }
+
+    private async Task CheckForUpdatesCoreAsync(bool manual)
+    {
+        if (!manual)
+        {
+            // Cortesía: dejar que el primer frame se dibuje antes de ir a la red.
+            await Task.Delay(1500).ConfigureAwait(true);
+        }
+
+        ReleaseInfo? release = await UpdateService.FindNewerReleaseAsync().ConfigureAwait(true);
+
+        if (release is null)
+        {
+            if (manual)
+            {
+                MessageBox.Show(
+                    Loc.T("Update_UpToDate"),
+                    Loc.T("Product_Name"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            return;
+        }
+
+        // Una versión descartada no vuelve a avisar; una posterior sí.
+        if (!manual && IsDismissed(release)) return;
+
+        _pendingRelease = release;
+        UpdateMenuUpdateLabel();
+
+        if (manual) ShowUpdateWindow(release);
+        else ShowUpdateNotice(release);
+    }
+
+    private bool IsDismissed(ReleaseInfo release) =>
+        UpdateChecker.TryParseTag(_settings.DismissedVersion, out var dismissed)
+        && dismissed >= release.Version;
+
+    private bool IsNewerThanInstalled(ReleaseInfo release) =>
+        UpdateChecker.IsNewer(release.Version, UpdateService.CurrentVersion);
+
+    private void ShowUpdateNotice(ReleaseInfo release)
+    {
+        MessageBox.Show(
+            Loc.F("Update_Available", UpdateChecker.Format(release.Version)),
+            Loc.T("Product_Name"),
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
+    private void ShowUpdateWindow(ReleaseInfo release)
+    {
+        // El overlay vive en click-through y sin foco: el aviso necesita ser una
+        // ventana normal, activable y con entrada en la barra de tareas.
+        var window = new UpdateWindow(release, UpdateService.CurrentVersion);
+        window.Closed += (_, _) =>
+        {
+            if (!window.Accepted) DismissUpdate(release);
+            else _pendingRelease = null;
+
+            UpdateMenuUpdateLabel();
+        };
+        window.Show();
+        window.Activate();
+    }
+
+    /// <summary>Recuerda la versión que el usuario decidió no instalar.</summary>
+    private void DismissUpdate(ReleaseInfo release)
+    {
+        _settings.DismissedVersion = release.Tag;
+
+        try
+        {
+            _store?.SaveSettings(_settings);
+        }
+        catch (IOException)
+        {
+            // Si no se puede escribir, el aviso volverá en el próximo arranque.
+        }
+    }
+
+    private void UpdateMenuUpdateLabel()
+    {
+        MenuUpdate.Header = _pendingRelease is { } release && IsNewerThanInstalled(release)
+            ? Loc.F("Menu_UpdateAvailable", UpdateChecker.Format(release.Version))
+            : Loc.T("Menu_Update");
+    }
 
     private void Menu_Exit_Click(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();
 

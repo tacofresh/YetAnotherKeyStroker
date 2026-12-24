@@ -188,13 +188,44 @@ cuentan para las estadísticas (`IgnoreHotkeyModifierKeys`).
 - **Click-through ON** (modo juego): `WS_EX_TRANSPARENT` + `WS_EX_NOACTIVATE`. El
   mouse atraviesa el overlay y la ventana nunca roba el foco al juego.
 - **Click-through OFF**: la ventana recibe clics. Aquí puedes arrastrar teclas.
+  Es el estado de fábrica: al arrancar por primera vez el overlay acepta clics para
+  que puedas abrir el menú sin conocer ningún atajo.
 - **Modo edición**: activa el arrastre de teclas con snap a 2 px. Las posiciones se
   guardan en el perfil al soltar.
 
+### Banda de controles
+
+Mientras el overlay está visible pero el ratón puede (o va a dejar de) llegar a él, el
+overlay muestra una banda con los tres controles básicos. Aparece:
+
+- en el **primer clic izquierdo** de la sesión, y
+- cada vez que queda **activo el click-through**, incluido al salir del modo mover.
+
+Se retira sola a los 4 segundos, y también al instante en cuanto pulsas una tecla
+mapeada en el perfil: si ya estás jugando, el aviso sobra.
+
+### Actualizaciones
+
+Una sola consulta por sesión, en segundo plano y tras el primer frame:
+
+- `UpdateChecker` (`KeyOverlay.Core/Updates/ReleaseInfo.cs`) parsea la respuesta de
+  `https://api.github.com/repos/tacofresh/YetAnotherKeyStroker/releases/latest`,
+  descarta el prefijo `v`, los sufijos `-beta`/`+build` y compara con la versión del
+  ensamblado (`<Version>` del `.csproj`).
+- `UpdateService` (App) hace la petición con un `HttpClient` de 8 s de timeout y
+  `User-Agent` propio; GitHub responde 403 sin él. Cualquier fallo devuelve `null` y la
+  app sigue como si no hubiera novedades.
+- `UpdateWindow` enseña el changelog, ya convertido de Markdown a texto plano con
+  `ToPlainText` (encabezados, viñetas y enlaces resueltos).
+
+Al arrancar solo aparece un `MessageBox` escueto; la ventana con el changelog se abre
+desde el menú. La versión descartada se guarda en `settings.json`
+(`DismissedVersion`) y solo se avisa de versiones posteriores.
+
 ### Menú contextual
 
-Con click-through **desactivado**, un **clic izquierdo** sobre el overlay abre el
-menú:
+Con click-through **desactivado** (el estado de fábrica), un **clic izquierdo** sobre
+el overlay abre el menú:
 
 | Entrada | Qué hace |
 |---|---|
@@ -207,6 +238,7 @@ menú:
 | Idioma | Submenú **Español** / **English**; el elegido se guarda al instante |
 | Reiniciar contadores | Igual que `Ctrl+Alt+R` |
 | Guardar perfil | Escribe el perfil actual en disco |
+| Buscar actualizaciones… | Consulta GitHub y abre el changelog; cambia a *Actualización disponible (vX.Y.Z)…* si hay una nueva |
 | Salir | Cierra la aplicación |
 
 En modo click-through el sistema no entrega clics al overlay, así que el menú no se
