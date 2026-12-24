@@ -7,9 +7,23 @@ de KPS, y se captura limpiamente en OBS con transparencia real por píxel.
 Hecho en **C# / .NET 8 + WPF**, con P/Invoke puro y **sin ninguna dependencia externa**:
 nada de NuGet, nada de frameworks de UI de terceros.
 
-![Key Overlay](docs/banner.png)
+<div align="center">
+
+<a href="https://github.com/tacofresh/YetAnotherKeyStroker/releases/latest">
+<img src="docs/banner.png" width="100%" alt="Key Overlay — overlay de teclado para juegos de ritmo y streaming">
+</a>
+
+</div>
+
+[![Descargar](https://img.shields.io/badge/descargar-%C3%BAltima%20versi%C3%B3n-brightgreen?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/tacofresh/YetAnotherKeyStroker/releases/latest)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue?style=for-the-badge)](LICENSE)
+[![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/8.0)
+
+<div align="center">
 
 ![Vista previa del overlay](docs/preview.png)
+
+</div>
 
 ## Descargar
 
