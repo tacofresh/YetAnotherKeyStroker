@@ -24,11 +24,27 @@ y versionado [SemVer](https://semver.org/lang/es/).
   volumen (`Mute`, `Vol Up`, `Vol Down`), control multimedia (`Media Play`, `Media Next`,
   `Media Prev`, `Media Stop`), navegador (`Browser Back`, `Browser Forward`, `Browser
   Refresh`, …) y las teclas de idioma/IME.
+- **La tecla nueva ya no aparece descolocada**: se añadía al borde derecho global, así
+  que en un perfil tipo DFJK la quinta tecla salía lejos de la fila y el overlay la
+  pintaba en un orden distinto al de la lista (`DFKJ` en vez de `DFJK`). Ahora se coloca
+  junto a la fila superior con el mismo hueco que las demás y la lista del panel se
+  ordena por posición (arriba-abajo y luego izquierda-derecha), de modo que panel y
+  overlay coinciden siempre.
+- **Perfil sin teclas**: al borrar todas las teclas, el overlay se quedaba con los
+  visuales antiguos en pantalla (una tecla fantasma) porque solo se reconstruía cuando
+  cambiaba el *número* de teclas. Ahora se compara el conjunto real y, si no hay
+  ninguna, se oculta el canvas: quedan solo TOTAL, KPS y PEAK, con el ancho y el alto
+  justos y sitio reservado para la barra de *mover ventana*.
+- **El panel de configuración sube al frente**: si ya estaba abierto detrás del overlay
+  (que es `Topmost`), el clic en el menú contextual no lo traía adelante. Ahora se
+  restaura si estaba minimizado y se fuerza el orden Z.
 
 ### Cambiado
 
 - Los nombres desconocidos (`VK 0xXX`) se pueden volver a leer al parsear, así que un
   perfil antiguo con teclas sin nombre sigue siendo editable desde el panel.
+- Los paquetes de descarga pasan a llamarse `YetAnotherKeyStroker-vX.Y.Z-*.zip`, igual
+  que el programa, en lugar de `KeyOverlay-*`.
 
 ## [1.0.1] — 2026-12-24
 
@@ -87,4 +103,6 @@ Primera versión pública.
 - Paquetes de distribución: ligero (~320 KB, requiere el runtime de .NET 8 Desktop)
   y autónomo (~57 MB, sin requisitos).
 
+[1.0.2]: https://github.com/tacofresh/YetAnotherKeyStroker/releases/tag/v1.0.2
+[1.0.1]: https://github.com/tacofresh/YetAnotherKeyStroker/releases/tag/v1.0.1
 [1.0.0]: https://github.com/tacofresh/YetAnotherKeyStroker/releases/tag/v1.0.0

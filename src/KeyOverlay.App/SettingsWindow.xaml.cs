@@ -332,6 +332,16 @@ public partial class SettingsWindow : Window
 
     private void RefreshKeyList()
     {
+        // Se ordena la propia colección (no solo la vista) por posición para que el
+        // índice de la lista coincida siempre con el orden en que pinta el overlay.
+        var ordered = _working.Keys
+            .OrderBy(k => Math.Round(k.Y))
+            .ThenBy(k => Math.Round(k.X))
+            .ToList();
+
+        _working.Keys.Clear();
+        _working.Keys.AddRange(ordered);
+
         _entries.Clear();
         KeysList.Items.Clear();
 
@@ -842,7 +852,13 @@ public partial class SettingsWindow : Window
 
         double width = _working.Keys.Count > 0 ? _working.Keys[0].Width : 64;
         double height = _working.Keys.Count > 0 ? _working.Keys[0].Height : 64;
-        double x = _working.Keys.Count > 0 ? _working.Keys.Max(k => k.X + k.Width) + 12 : 0;
+
+        // La tecla nueva va a la derecha de la fila superior, con el mismo hueco
+        // que separa las teclas existentes (o 10 px si aún no hay ninguna).
+        double gap = GapBetweenKeys();
+        double x = _working.Keys.Count > 0
+            ? _working.Keys.Where(k => k.Y == _working.Keys[0].Y).Max(k => k.X + k.Width) + gap
+            : 0;
         double y = _working.Keys.Count > 0 ? _working.Keys[0].Y : 0;
 
         var binding = new KeyBinding
@@ -860,6 +876,32 @@ public partial class SettingsWindow : Window
         RefreshKeyList();
         SelectBinding(binding);
         ApplyLive();
+    }
+
+    /// <summary>
+    /// Devuelve la separación horizontal habitual entre teclas, estimada a partir
+    /// de la fila con más teclas. Si no hay datos suficientes usa 10 px.
+    /// </summary>
+    private double GapBetweenKeys()
+    {
+        var row = _working.Keys
+            .GroupBy(k => k.Y)
+            .OrderByDescending(g => g.Count())
+            .FirstOrDefault();
+
+        if (row is null) return 10;
+
+        var sorted = row.OrderBy(k => k.X).ToList();
+        if (sorted.Count < 2) return 10;
+
+        var gaps = new List<double>();
+        for (int i = 1; i < sorted.Count; i++)
+        {
+            double g = sorted[i].X - (sorted[i - 1].X + sorted[i - 1].Width);
+            if (g > 0.5) gaps.Add(g);
+        }
+
+        return gaps.Count == 0 ? 10 : Math.Round(gaps.Average());
     }
 
     /// <summary>Selecciona en la lista el binding indicado (tras añadirlo).</summary>

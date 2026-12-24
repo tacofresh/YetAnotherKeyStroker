@@ -328,18 +328,41 @@ public partial class OverlayWindow : Window
         RefreshCanvasSize();
     }
 
+    /// <summary>Alto reservado bajo el HUD para la barra de «mover ventana».</summary>
+    private const double MoveBarReserve = 56;
+
+    /// <summary>Ancho mínimo de un overlay sin teclas (la barra de mover mide ~370 px).</summary>
+    private const double EmptyMinWidth = 380;
+
     private void RefreshCanvasSize()
     {
-        double width = Math.Max(1, _profile.ContentWidth);
-        double height = Math.Max(1, _profile.ContentHeight);
+        bool hasKeys = _profile.Keys.Count > 0;
+
+        double width = hasKeys ? Math.Max(1, _profile.ContentWidth) : 0;
+        double height = hasKeys ? Math.Max(1, _profile.ContentHeight) : 0;
 
         KeysCanvas.Width = width;
         KeysCanvas.Height = height;
+        KeysCanvas.Visibility = hasKeys ? Visibility.Visible : Visibility.Collapsed;
 
         ApplyChromaKey();
 
-        Width = Math.Max(200, width + 16);
-        Height = Math.Max(140, height + 16 + HudBar.ActualHeight + 8);
+        if (hasKeys)
+        {
+            Width = Math.Max(200, width + 16);
+            Height = Math.Max(140, height + 16 + HudBar.ActualHeight + 8);
+            return;
+        }
+
+        // Un perfil sin teclas deja solo la barra HUD. Se mide la barra para ajustar
+        // el ancho y se reserva sitio abajo para la barra de «mover ventana», que se
+        // superpone al canvas y quedaría recortada con el alto justo del HUD.
+        HudBar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double hudWidth = HudBar.DesiredSize.Width > 0 ? HudBar.DesiredSize.Width : 320;
+        double hudHeight = HudBar.DesiredSize.Height > 0 ? HudBar.DesiredSize.Height : 36;
+
+        Width = Math.Max(EmptyMinWidth, hudWidth + 16);
+        Height = Math.Max(120, hudHeight + 16 + MoveBarReserve);
     }
 
     /// <summary>
@@ -349,14 +372,24 @@ public partial class OverlayWindow : Window
     /// </summary>
     public void RefreshProfileStyle(OverlayProfile profile)
     {
-        if (profile.Keys.Count != _profile.Keys.Count)
+        // Hay que reconstruir cuando cambia el conjunto de teclas, no solo el número:
+        // quitar una y añadir otra deja el mismo conteo con visuales ya inexistentes.
+        if (!SameKeySet(profile, _profile))
         {
-            SetProfile(profile);
+            SetProfile(profile.Clone());
             return;
         }
 
-        _profile = profile;
+        _profile = profile.Clone();
         RefreshProfileStyle();
+    }
+
+    private static bool SameKeySet(OverlayProfile a, OverlayProfile b)
+    {
+        if (a.Keys.Count != b.Keys.Count) return false;
+        for (int i = 0; i < a.Keys.Count; i++)
+            if (a.Keys[i].VirtualKey != b.Keys[i].VirtualKey) return false;
+        return true;
     }
 
     /// <summary>Reaplica un perfil sin reconstruir (cambios de color, tamaño, modo).</summary>

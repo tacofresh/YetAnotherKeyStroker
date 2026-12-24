@@ -72,10 +72,27 @@ public partial class App : Application
         else
         {
             _settingsWindow.SelectTab(tab);
-            _settingsWindow.Activate();
         }
 
-        _settingsWindow.Focus();
+        BringToFront(_settingsWindow);
+    }
+
+    /// <summary>
+    /// Sube el panel por delante del overlay. El overlay es <c>Topmost</c>, así que
+    /// <see cref="Window.Activate"/> por sí solo no lo adelanta: hay que alternar
+    /// <c>Topmost</c> para forzar el orden Z, y restaurar la ventana si está minimizada.
+    /// </summary>
+    private static void BringToFront(Window window)
+    {
+        if (window.WindowState == WindowState.Minimized)
+            window.WindowState = WindowState.Normal;
+
+        bool wasTopmost = window.Topmost;
+        window.Topmost = true;
+        window.Topmost = wasTopmost;
+
+        window.Activate();
+        window.Focus();
     }
 
     protected override void OnExit(ExitEventArgs e)
