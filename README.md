@@ -10,6 +10,23 @@ nada de NuGet, nada de frameworks de UI de terceros.
 <!-- Captura del overlay aquí -->
 <!-- ![Key Overlay](docs/preview.png) -->
 
+## Descargar
+
+Ve a la [última release](https://github.com/tacofresh/YetAnotherKeyStroker/releases/latest) y baja el paquete que te corresponda:
+
+| Archivo | Tamaño | Para quién |
+|---|---|---|
+| `KeyOverlay-v1.0.0-win-x64.zip` | ~320 KB | Ya tienes el [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) instalado |
+| `KeyOverlay-v1.0.0-win-x64-selfcontained.zip` | ~57 MB | No quieres instalar nada: lleva el runtime dentro |
+
+Requiere **Windows 10 u 11 de 64 bits**. Descomprime y ejecuta `KeyOverlay.exe`; cada ZIP incluye un `LEEME.txt` con los primeros pasos.
+
+### Aviso de SmartScreen
+
+El ejecutable **no está firmado digitalmente**, así que Windows puede mostrar *«Windows protegió tu PC»*. Es lo normal en un binario nuevo sin reputación acumulada, no significa que tenga un virus.
+
+Para abrirlo: **Más información → Ejecutar de todas formas**. Si prefieres no fiarte de un binario ajeno, compila el proyecto desde el código fuente con las instrucciones de abajo: un ejecutable compilado por ti no lleva la marca de Internet y no muestra ningún aviso.
+
 ## Qué hace
 
 - **Captura global** de teclado y ratón mediante hooks de bajo nivel (`WH_KEYBOARD_LL`,
