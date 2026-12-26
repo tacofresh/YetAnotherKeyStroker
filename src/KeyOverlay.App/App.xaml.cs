@@ -41,7 +41,15 @@ public partial class App : Application
         _overlay = new OverlayWindow();
         _overlay.OpenSettingsRequested += ShowSettings;
         _overlay.ExitRequested += Shutdown;
-        _overlay.Show();
+        // El overlay se crea antes (instala el hook), pero se muestra cuando el
+        // barrido del splash termine, para que el primer frame visible sea el
+        // overlay ya listo y no se vea ningún parpadeo detrás del splash.
+        var splash = new SplashWindow();
+        splash.Finished += (_, _) =>
+        {
+            _overlay.Show();
+        };
+        splash.Show();
     }
 
     /// <summary>

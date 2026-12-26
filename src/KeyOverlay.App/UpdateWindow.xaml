@@ -1,6 +1,7 @@
 <Window x:Class="KeyOverlay.App.UpdateWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/assets/icon.ico"
         Title="{DynamicResource Update_Title}"
         Width="520" Height="480"
         MinWidth="420" MinHeight="340"

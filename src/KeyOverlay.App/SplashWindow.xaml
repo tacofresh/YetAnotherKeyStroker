@@ -1,0 +1,121 @@
+<Window x:Class="KeyOverlay.App.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="YetAnotherKeyStroker"
+        Width="700" Height="620"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        KeyDown="Splash_KeyDown"
+        MouseLeftButtonDown="Splash_Click">
+
+    <!-- Ventana sin fondo: solo flotan el halo, el icono, el título y la barra.
+         Todo se dibuja sobre transparencia real para que se vea lo que hay
+         detrás (escritorio, juego o stream) mientras arranca el overlay. -->
+    <Grid x:Name="Root" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ================= Icono + halo ================= -->
+        <Grid Grid.Row="0" Width="430" Height="430"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+
+            <!-- Halo cian/magenta difuminado detrás de la imagen. -->
+            <Ellipse x:Name="Glow"
+                     Width="420" Height="420"
+                     Opacity="0"
+                     IsHitTestVisible="False"
+                     RenderTransformOrigin="0.5,0.5">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#B353D8FF" Offset="0"/>
+                        <GradientStop Color="#66FF4FD8" Offset="0.55"/>
+                        <GradientStop Color="#00FF4FD8" Offset="1"/>
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+                <Ellipse.Effect>
+                    <BlurEffect Radius="34"/>
+                </Ellipse.Effect>
+                <Ellipse.RenderTransform>
+                    <ScaleTransform x:Name="GlowScale" ScaleX="0.78" ScaleY="0.78"/>
+                </Ellipse.RenderTransform>
+            </Ellipse>
+
+            <!-- El icono entero: escala con rebote, leve giro de entrada y
+                 flotación continua. Encima, un barrido que solo pinta donde
+                 la imagen es opaca (máscara con la propia PNG). -->
+            <Grid x:Name="IconHost" Width="400" Height="400" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="IconScale" ScaleX="0.7" ScaleY="0.7"/>
+                        <RotateTransform x:Name="IconRotate" Angle="-10"/>
+                        <TranslateTransform x:Name="IconFloat" Y="0"/>
+                    </TransformGroup>
+                </Grid.RenderTransform>
+
+                <Image x:Name="IconImage"
+                       Source="pack://application:,,,/assets/icon-full.png"
+                       Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+
+                <Rectangle x:Name="IconShine" IsHitTestVisible="False">
+                    <Rectangle.OpacityMask>
+                        <ImageBrush ImageSource="pack://application:,,,/assets/icon-full.png"
+                                    Stretch="Uniform"/>
+                    </Rectangle.OpacityMask>
+                </Rectangle>
+            </Grid>
+        </Grid>
+
+        <!-- ================= Título ================= -->
+        <Grid Grid.Row="1" Width="560" Height="50" Margin="0,14,0,0" HorizontalAlignment="Center">
+            <TextBlock x:Name="TitleBase"
+                       Text="YetAnotherKeyStroker"
+                       FontFamily="Segoe UI" FontSize="30" FontWeight="Bold"
+                       Foreground="#7C8AA0"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Opacity="0"/>
+
+            <TextBlock x:Name="TitleSweep"
+                       Text="YetAnotherKeyStroker"
+                       FontFamily="Segoe UI" FontSize="30" FontWeight="Bold"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+
+        <!-- ================= Subtítulo ================= -->
+        <TextBlock x:Name="Subtitle"
+                   Grid.Row="2"
+                   Text="Overlay de teclado para ritmo y streaming"
+                   FontFamily="Segoe UI" FontSize="12"
+                   Foreground="#9AA8BC"
+                   HorizontalAlignment="Center" Margin="0,2,0,0"
+                   Opacity="0">
+            <TextBlock.RenderTransform>
+                <TranslateTransform x:Name="SubtitleShift" Y="10"/>
+            </TextBlock.RenderTransform>
+        </TextBlock>
+
+        <!-- ================= Barra de progreso ================= -->
+        <Grid x:Name="BarTrack" Grid.Row="3" Width="340" Height="2" Margin="0,24,0,10"
+              HorizontalAlignment="Center">
+            <Border Background="#3AFFFFFF" CornerRadius="1"/>
+            <Border x:Name="Progress" Width="0" HorizontalAlignment="Left" CornerRadius="1">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#FF53D8FF" Offset="0"/>
+                        <GradientStop Color="#FFFF4FD8" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

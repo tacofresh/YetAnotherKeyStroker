@@ -1,6 +1,7 @@
 <Window x:Class="KeyOverlay.App.ColorPickerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/assets/icon.ico"
         xmlns:controls="clr-namespace:KeyOverlay.App.Controls"
         Title="{DynamicResource Picker_Title}"
         Width="380" SizeToContent="Height"

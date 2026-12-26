@@ -3,6 +3,27 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [2.0.1] - 2026-12-26
+
+Parche de presentación: la aplicación deja de ser un ejecutable anónimo y muestra
+su identidad al arrancar.
+
+### Añadido
+
+- **Icono del ejecutable**: el binario, las ventanas y la barra de tareas usan ya un
+  icono propio en seis tamaños (16, 32, 48, 64, 128 y 256 px), así que se reconoce
+  igual en el explorador, en el escritorio y en el conmutador de tareas.
+- **Pantalla de arranque animada**: al abrir la app aparece una ventana sin fondo
+  durante unos 2,4 s con el icono entrando con un rebote suave, un halo cian y magenta
+  que late detrás, la imagen cruzada por un barrido de luz, el nombre del proyecto
+  iluminándose de izquierda a derecha y una barra de progreso. Se puede saltar con
+  clic, `Esc`, `Enter` o `Espacio`, y el overlay se muestra justo después.
+
+### Notas
+
+- No cambia el formato de los perfiles ni el comportamiento del overlay: solo se
+  añaden recursos gráficos y la animación de arranque.
+
 ## [2.0.0] - 2026-12-26
 
 Actualización mayor: el perfil deja de ser solo «teclas + estilo» y pasa a describir

@@ -9,15 +9,18 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
     <AssemblyName>KeyOverlay</AssemblyName>
     <RootNamespace>KeyOverlay.App</RootNamespace>
     <!-- La comparación con el último release de GitHub usa esta versión. -->
-    <Version>2.0.0</Version>
+    <Version>2.0.1</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <PublishSingleFile>false</PublishSingleFile>
   </PropertyGroup>
 
   <ItemGroup>
+    <Resource Include="..\..\assets\icon-full.png" LogicalName="assets/icon-full.png"/>
+    <Resource Include="..\..\assets\icon.ico" LogicalName="assets/icon.ico"/>
     <ProjectReference Include="..\KeyOverlay.Core\KeyOverlay.Core.csproj" />
   </ItemGroup>
 
