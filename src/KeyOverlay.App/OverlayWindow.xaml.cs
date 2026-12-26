@@ -1,14 +1,17 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using KeyOverlay.App.Interop;
 using KeyOverlay.App.Localization;
 using KeyOverlay.App.Rendering;
 using KeyOverlay.Core.Animation;
+using KeyOverlay.Core.Bridge;
 using KeyOverlay.Core.Input;
 using KeyOverlay.Core.Models;
 using KeyOverlay.Core.Stats;
@@ -22,8 +25,9 @@ namespace KeyOverlay.App;
 public enum SettingsTab
 {
     Visual = 0,
-    Size = 1,
-    Keys = 2
+    Combo = 1,
+    Size = 2,
+    Keys = 3
 }
 
 /// <summary>
@@ -44,6 +48,46 @@ public partial class OverlayWindow : Window
     private readonly Dictionary<int, KeyAnimator> _animators = new();
     private readonly Dictionary<int, KeyVisual> _visuals = new();
     private readonly InputEvent[] _drainBuffer = new InputEvent[1024];
+    private readonly NoteLayer _noteLayer;
+
+    // Puente FNF: sondeo del archivo local dentro del bucle de frames.
+    private static readonly long ComboBridgePollTicks = Stopwatch.Frequency / 20; // ~50 ms
+    private readonly ComboBridgeTracker _comboTracker = new();
+    private bool _comboBridgeEnabled;
+    private string _comboBridgePath = ComboBridgeFile.DefaultPath;
+    private DateTime _comboFileWriteUtc = DateTime.MinValue;
+    private long _comboFileLength = -1;
+    private long _nextComboPollTicks;
+
+    // Widget de combo: animaciones propias, opacidad y arrastre en edición.
+    private const double ComboHitAnimSeconds = 0.28;
+    private const double ComboMissAnimSeconds = 0.6;
+    private static readonly Color ComboMissColor = Color.FromRgb(0xFF, 0x4D, 0x5E);
+
+    private readonly SolidColorBrush _comboValueBrush = new(Colors.White);
+    private readonly SolidColorBrush _comboSecondaryBrush = new(Colors.White);
+    private readonly SolidColorBrush _comboLabelBrush = new(Colors.White);
+    private Rgba _comboBaseColor = Rgba.White;
+    private Rgba _comboNumberColor = Rgba.White;
+    private Rgba _comboStatsColor = Rgba.White;
+    private Rgba _comboMissColor = Rgba.White;
+    private ComboAnimationStyle _comboNumberStyle = ComboAnimationStyle.Pulse;
+    private ComboAnimationStyle _comboStatsStyle = ComboAnimationStyle.Pulse;
+    private ComboAnimationStyle _comboMissStyle = ComboAnimationStyle.Pulse;
+    private double _comboNumberIntensity = ComboPartSettings.DefaultIntensity;
+    private double _comboStatsIntensity = ComboPartSettings.DefaultIntensity;
+    private double _comboMissIntensity = ComboPartSettings.DefaultIntensity;
+    private double _comboOpacity = 1.0;
+    private double _comboHitAnim;
+    private double _comboMissAnim;
+    private bool _comboDragging;
+    private Point _comboDragStart;
+    private double _comboDragOriginX;
+    private double _comboDragOriginY;
+
+    // Alto reservado encima de las teclas por las notas hacia arriba: la ventana
+    // se desplaza ese tanto hacia arriba para que las teclas no se muevan.
+    private double _appliedTopBand;
 
     private readonly HotkeyMatcher _resetHotkey;
     private readonly HotkeyMatcher _editHotkey;
@@ -94,6 +138,19 @@ public partial class OverlayWindow : Window
     public OverlayWindow()
     {
         InitializeComponent();
+
+        _noteLayer = new NoteLayer(NotesCanvas);
+
+        // Brushes mutables del widget de combo: se recolorean por frame sin
+        // reasignar Foreground.
+        ComboValueText.Foreground = _comboValueBrush;
+        ComboMaxText.Foreground = _comboSecondaryBrush;
+        ComboMissCountText.Foreground = _comboSecondaryBrush;
+        ComboAccText.Foreground = _comboSecondaryBrush;
+        ComboMaxLabel.Foreground = _comboLabelBrush;
+        ComboMissLabel.Foreground = _comboLabelBrush;
+        ComboAccLabel.Foreground = _comboLabelBrush;
+        ApplyComboHudStyle();
 
         _resetHotkey = new HotkeyMatcher("Ctrl+Alt+R");
         _editHotkey = new HotkeyMatcher("Ctrl+Alt+E");
@@ -264,7 +321,9 @@ public partial class OverlayWindow : Window
         _settings.ClickThrough = _clickThrough;
         _settings.MetricsVisible = MetricsPanelVisible;
         _settings.WindowLeft = Left;
-        _settings.WindowTop = Top;
+        // La posición guardada es la «lógica» (sin la franja de notas de arriba):
+        // así al reabrir se aplica la misma compensación y las teclas no se mueven.
+        _settings.WindowTop = Top + _appliedTopBand;
 
         try
         {
@@ -298,6 +357,9 @@ public partial class OverlayWindow : Window
         _frameClock.TargetFps = profile.Animation.ClampedFps;
         FileLabel.Text = profile.Name;
         ApplyHudStyle();
+        SyncComboBridge();
+        ApplyComboHudStyle();
+        RefreshCanvasSize();
 
         ProfileChanged?.Invoke(profile);
 
@@ -309,6 +371,7 @@ public partial class OverlayWindow : Window
         KeysCanvas.Children.Clear();
         _visuals.Clear();
         _animators.Clear();
+        _noteLayer.Clear();
 
         double scale = _profile.ClampedScale;
         double padding = Math.Max(0, _profile.Padding);
@@ -345,12 +408,66 @@ public partial class OverlayWindow : Window
         KeysCanvas.Height = height;
         KeysCanvas.Visibility = hasKeys ? Visibility.Visible : Visibility.Collapsed;
 
+        // El widget de combo flota dentro de la ventana en (X, Y) relativos a la
+        // raíz: si está activado, la ventana crece lo necesario para que no se
+        // recorte. Se mide siempre (nunca está Collapsed) aunque esté invisible.
+        double frameWidth = width;
+        double frameHeight = height;
+        if (_comboBridgeEnabled)
+        {
+            ComboWidget.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var comboHud = _profile.Animation.ComboHud;
+            double comboX = comboHud is not null && double.IsFinite(comboHud.X)
+                ? Math.Clamp(comboHud.X, 0, ComboHudSettings.MaxCoordinate) : 0;
+            double comboY = comboHud is not null && double.IsFinite(comboHud.Y)
+                ? Math.Clamp(comboHud.Y, 0, ComboHudSettings.MaxCoordinate) : 0;
+            frameWidth = Math.Max(frameWidth, comboX + ComboWidget.DesiredSize.Width);
+            frameHeight = Math.Max(frameHeight, comboY + ComboWidget.DesiredSize.Height);
+        }
+
+        // Franja reservada para las notas que salen al pulsar cada tecla: encima
+        // de las teclas si viajan hacia arriba, o debajo si viajan hacia abajo.
+        // Se recorta a lo que quepa en pantalla para no empujar el HUD fuera de
+        // vista; si se acorta, las notas se desvanecen antes de llegar al borde.
+        var anim = _profile.Animation;
+        double desiredBand = hasKeys && anim.ShowNotes ? NoteField.BandHeight(anim) : 0;
+        bool up = anim.NoteDirection != NoteScrollDirection.Down;
+        double baseHeight = frameHeight + 16 + HudBar.ActualHeight + 8;
+        double topBand = 0;
+        double bottomBand = 0;
+
+        if (desiredBand > 0)
+        {
+            double logicalTop = double.IsNaN(Top) ? double.NaN : Top + _appliedTopBand;
+
+            if (double.IsNaN(logicalTop))
+            {
+                // Todavía sin posición en pantalla: se reserva la franja completa.
+                if (up) topBand = desiredBand;
+                else bottomBand = desiredBand;
+            }
+            else if (up)
+            {
+                double room = Math.Max(0, logicalTop - SystemParameters.VirtualScreenTop);
+                topBand = Math.Min(desiredBand, room);
+            }
+            else
+            {
+                double screenBottom = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight;
+                double room = Math.Max(0, screenBottom - (logicalTop + baseHeight));
+                bottomBand = Math.Min(desiredBand, room);
+            }
+        }
+
+        KeysCanvas.Margin = new Thickness(0, topBand, 0, 0);
+        ApplyTopBand(topBand);
+
         ApplyChromaKey();
 
         if (hasKeys)
         {
-            Width = Math.Max(200, width + 16);
-            Height = Math.Max(140, height + 16 + HudBar.ActualHeight + 8);
+            Width = Math.Max(200, frameWidth + 16);
+            Height = Math.Max(140, baseHeight + topBand + bottomBand);
             return;
         }
 
@@ -361,8 +478,21 @@ public partial class OverlayWindow : Window
         double hudWidth = HudBar.DesiredSize.Width > 0 ? HudBar.DesiredSize.Width : 320;
         double hudHeight = HudBar.DesiredSize.Height > 0 ? HudBar.DesiredSize.Height : 36;
 
-        Width = Math.Max(EmptyMinWidth, hudWidth + 16);
-        Height = Math.Max(120, hudHeight + 16 + MoveBarReserve);
+        Width = Math.Max(EmptyMinWidth, Math.Max(hudWidth, frameWidth) + 16);
+        Height = Math.Max(120, Math.Max(hudHeight + 16 + MoveBarReserve, frameHeight + 16));
+    }
+
+    /// <summary>
+    /// Compensa el alto reservado encima de las teclas (notas hacia arriba)
+    /// desplazando la ventana lo mismo hacia arriba: las teclas no se mueven en
+    /// pantalla y el HUD queda por encima de la franja de notas.
+    /// </summary>
+    private void ApplyTopBand(double topBand)
+    {
+        double delta = topBand - _appliedTopBand;
+        _appliedTopBand = topBand;
+        if (Math.Abs(delta) < 0.01) return;
+        if (!double.IsNaN(Top)) Top -= delta;
     }
 
     /// <summary>
@@ -413,6 +543,8 @@ public partial class OverlayWindow : Window
         _frameClock.TargetFps = _profile.Animation.ClampedFps;
         FileLabel.Text = _profile.Name;
         ApplyHudStyle();
+        SyncComboBridge();
+        ApplyComboHudStyle();
         RefreshCanvasSize();
     }
 
@@ -459,8 +591,131 @@ public partial class OverlayWindow : Window
         brush.Color = ColorInterop.ToColor(hud);
         HudBar.Opacity = Math.Clamp(anim.HudOpacity, 0.05, 1.0);
 
+        // Fuente de la barra: una sola elección. Las casillas afectan a los
+        // números grandes; las etiquetas pequeñas siguen como están.
+        FontFamily hudFamily = FontChoice.Resolve(anim.HudFontFamily,
+            new FontFamily(FontChoice.ComboNumberDefault));
+        var hudWeight = anim.HudFontBold ? FontWeights.Bold : FontWeights.Normal;
+        var hudStyle = anim.HudFontItalic ? FontStyles.Italic : FontStyles.Normal;
+
+        TotalText.FontFamily = hudFamily;
+        KpsText.FontFamily = hudFamily;
+        PeakText.FontFamily = hudFamily;
+        TotalText.FontWeight = hudWeight;
+        KpsText.FontWeight = hudWeight;
+        PeakText.FontWeight = hudWeight;
+        TotalText.FontStyle = hudStyle;
+        KpsText.FontStyle = hudStyle;
+        PeakText.FontStyle = hudStyle;
+
+        ApplyHudChrome(anim.HudStyle);
+        ApplyHudAlignment(anim.HudAlignment);
+
         TotalGroup.Visibility = anim.ShowTotal ? Visibility.Visible : Visibility.Collapsed;
         PeakGroup.Visibility = anim.ShowPeak ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Coloca TOTAL/KPS/PEAK dentro de la barra. El nombre del perfil sigue a la
+    /// derecha; cuando las métricas van a la derecha se les deja un hueco para que
+    /// no se pisen.
+    /// </summary>
+    private void ApplyHudAlignment(HudAlignment alignment)
+    {
+        MetricsGroup.HorizontalAlignment = alignment switch
+        {
+            HudAlignment.Center => HorizontalAlignment.Center,
+            HudAlignment.Right => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Left
+        };
+
+        double gap = 0;
+        if (alignment == HudAlignment.Right)
+        {
+            InfoGroup.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            gap = InfoGroup.DesiredSize.Width + 18;
+        }
+
+        MetricsGroup.Margin = new Thickness(0, 0, gap, 0);
+    }
+
+    /// <summary>
+    /// Caja, borde y halo de la barra de métricas. La disposición y los tamaños no
+    /// se tocan: solo cambia el marco, así que TOTAL/KPS/PEAK no se mueven.
+    /// </summary>
+    private void ApplyHudChrome(HudStyle style)
+    {
+        // Acento = el cian del KPS, que ya es el color de referencia de la barra.
+        var accent = Rgba.Parse("#FF53D8FF", new Rgba(0.325f, 0.847f, 1f, 1f));
+        var accentBrush = new SolidColorBrush(ColorInterop.ToColor(accent));
+        accentBrush.Freeze();
+
+        switch (style)
+        {
+            case HudStyle.Minimal:
+                HudBar.BorderThickness = new Thickness(0);
+                HudBar.CornerRadius = new CornerRadius(0);
+                HudBar.Padding = new Thickness(0, 2, 0, 2);
+                SetHudShadow(0.9);
+                break;
+
+            case HudStyle.Neon:
+                HudBar.BorderThickness = new Thickness(1.5);
+                HudBar.BorderBrush = accentBrush;
+                HudBar.CornerRadius = new CornerRadius(8);
+                HudBar.Padding = new Thickness(10, 6, 10, 6);
+
+                var glow = new DropShadowEffect
+                {
+                    BlurRadius = 14,
+                    ShadowDepth = 0,
+                    Opacity = 0.75,
+                    Color = ColorInterop.ToColor(accent)
+                };
+                glow.Freeze();
+                HudBar.Effect = glow;
+                SetHudShadow(0);
+                break;
+
+            case HudStyle.Pill:
+                HudBar.BorderThickness = new Thickness(1);
+                HudBar.BorderBrush = new SolidColorBrush(Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF));
+                HudBar.CornerRadius = new CornerRadius(999);
+                HudBar.Padding = new Thickness(14, 6, 14, 6);
+                SetHudShadow(0);
+                break;
+
+            default:
+                HudBar.BorderThickness = new Thickness(1);
+                HudBar.BorderBrush = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+                HudBar.CornerRadius = new CornerRadius(8);
+                HudBar.Padding = new Thickness(10, 6, 10, 6);
+                SetHudShadow(0);
+                break;
+        }
+    }
+
+    /// <summary>Sombra de los números; 0 la retira. Es lo que sostiene el estilo Minimal sin caja.</summary>
+    private void SetHudShadow(double opacity)
+    {
+        foreach (var text in new[] { TotalText, KpsText, PeakText })
+        {
+            if (opacity <= 0)
+            {
+                text.Effect = null;
+                continue;
+            }
+
+            var shadow = new DropShadowEffect
+            {
+                BlurRadius = 9,
+                ShadowDepth = 0,
+                Opacity = opacity,
+                Color = Colors.Black
+            };
+            shadow.Freeze();
+            text.Effect = shadow;
+        }
     }
 
     /// <summary>Fondo sólido para OBS cuando no se usa transparencia real.</summary>
@@ -522,6 +777,11 @@ public partial class OverlayWindow : Window
             visual.Update(state, animation, presses, kps, _editing);
         }
 
+        _noteLayer.Update((float)dt, animation);
+
+        PollComboBridge();
+        UpdateComboWidget((float)dt);
+
         if (refreshMetrics)
         {
             _metrics.UpdatePeak(now);
@@ -566,7 +826,11 @@ public partial class OverlayWindow : Window
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (_clickThrough) SetClickThrough(false);
-                    RaiseSettings(SettingsTab.Visual);
+                    // Con el HUD del combo encendido, el atajo cae en la pestaña
+                    // del combo; si no, en Visual, que es lo que ya hacía.
+                    RaiseSettings(_profile.Animation.ComboHud?.Enabled == true
+                        ? SettingsTab.Combo
+                        : SettingsTab.Visual);
                 }));
                 continue;
             }
@@ -622,13 +886,538 @@ public partial class OverlayWindow : Window
             {
                 if (!stats.OnDown(evt.Timestamp)) continue;
                 animator.OnPress();
+                SpawnNote(animator.Binding);
             }
             else
             {
                 stats.OnUp(evt.Timestamp);
                 animator.OnRelease();
+                ReleaseNote(evt.VirtualKey);
             }
         }
+    }
+
+    /// <summary>
+    /// Lanza una nota desde el borde de la tecla pulsada (superior si viajan
+    /// hacia arriba, inferior si van hacia abajo), centrada en su columna.
+    /// </summary>
+    private void SpawnNote(KeyBinding binding)
+    {
+        var anim = _profile.Animation;
+        if (!anim.ShowNotes) return;
+
+        double scale = _profile.ClampedScale;
+        double padding = Math.Max(0, _profile.Padding);
+        bool up = anim.NoteDirection == NoteScrollDirection.Up;
+
+        double x = (binding.X + padding) * scale + binding.Width * scale * 0.5;
+        double y = (binding.Y + padding + (up ? 0 : binding.Height)) * scale;
+
+        Point anchor = KeysCanvas.TranslatePoint(new Point(x, y), NotesCanvas);
+        var color = Rgba.Parse(binding.Color, new Rgba(0.33f, 0.85f, 1f, 1f));
+        _noteLayer.Press(binding.VirtualKey, color, anchor, anim);
+    }
+
+    /// <summary>Suelta la nota de una tecla: corta su chorro o libera la nota larga.</summary>
+    private void ReleaseNote(int virtualKey) => _noteLayer.Release(virtualKey, _profile.Animation);
+
+    // ------------------------------------------------------------- puente combo
+
+    /// <summary>Estado del puente de combo FNF (lo consume el widget y el panel).</summary>
+    public ComboBridgeTracker ComboTracker => _comboTracker;
+
+    /// <summary>Ruta efectiva del archivo del puente (siempre absoluta y válida).</summary>
+    public string ComboBridgePath
+    {
+        get => _comboBridgePath;
+        set
+        {
+            string resolved = ComboBridgeFile.ResolvePath(value);
+            if (string.Equals(resolved, _comboBridgePath, StringComparison.OrdinalIgnoreCase)) return;
+
+            _comboBridgePath = resolved;
+            ClearComboBridgeState();
+        }
+    }
+
+    /// <summary>True si el perfil activo tiene activado el HUD de combo.</summary>
+    public bool ComboBridgeEnabled => _comboBridgeEnabled;
+
+    /// <summary>
+    /// Fija la ruta del puente desde el panel y la guarda como preferencia de
+    /// aplicación (igual que el idioma, no depende de «Guardar perfil»).
+    /// </summary>
+    public void ApplyComboBridgePath(string? configured)
+    {
+        string? normalized = string.IsNullOrWhiteSpace(configured) ? null : configured.Trim();
+        _settings.ComboBridgePath = normalized;
+
+        ComboBridgePath = ComboBridgeFile.ResolvePath(normalized);
+
+        if (_store is null) return;
+
+        try { _store.SaveSettings(_settings); }
+        catch (IOException) { /* sin disco: el cambio sigue vivo en esta sesión */ }
+    }
+
+    /// <summary>
+    /// Recuerda el juego donde se acaba de instalar el adaptador. Se guarda en
+    /// las preferencias para poder reparar la instalación con el juego cerrado.
+    /// </summary>
+    public void RememberComboGame(string? executablePath, BridgeEngine engine)
+    {
+        _settings.ComboGamePath = string.IsNullOrWhiteSpace(executablePath) ? null : executablePath.Trim();
+        _settings.ComboGameEngine = engine == BridgeEngine.Unknown ? null : engine.ToString();
+
+        if (_store is null) return;
+
+        try { _store.SaveSettings(_settings); }
+        catch (IOException) { /* sin disco: el dato sigue vivo en esta sesión */ }
+    }
+
+    /// <summary>Último juego instalado, reconstruido desde las preferencias.</summary>
+    public FnfGame? LastComboGame
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_settings.ComboGamePath)) return null;
+
+            var game = FnfGameInstaller.FromExecutable(_settings.ComboGamePath);
+
+            // El motor detectado ahora manda: si la carpeta cambió de juego, se
+            // repara con lo que hay en disco y no con el valor recordado.
+            if (game.Engine == BridgeEngine.Unknown &&
+                Enum.TryParse<BridgeEngine>(_settings.ComboGameEngine, out var remembered) &&
+                remembered != BridgeEngine.Unknown)
+            {
+                game = game with { Engine = remembered };
+            }
+
+            return game;
+        }
+    }
+
+    /// <summary>True si el puente está activo y ha recibido datos en los últimos 3 s.</summary>
+    public bool IsComboBridgeActive =>
+        _comboBridgeEnabled && _comboTracker.IsActive(Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
+
+    /// <summary>
+    /// Ajusta el receptor tras cambiar el perfil o la ruta: si el HUD se
+    /// desactiva o cambia el archivo, se olvida la sesión anterior.
+    /// </summary>
+    private void SyncComboBridge()
+    {
+        bool enabled = _profile.Animation.ComboHud?.Enabled == true;
+        string path = ComboBridgeFile.ResolvePath(_settings.ComboBridgePath);
+
+        if (!enabled || !string.Equals(path, _comboBridgePath, StringComparison.OrdinalIgnoreCase))
+            ClearComboBridgeState();
+
+        _comboBridgeEnabled = enabled;
+        _comboBridgePath = path;
+        ComboWidget.IsHitTestVisible = enabled && _editing;
+        if (!enabled) ComboWidget.Opacity = 0;
+        UpdateComboTexts();
+    }
+
+    private void ClearComboBridgeState()
+    {
+        _comboTracker.Reset();
+        _comboFileWriteUtc = DateTime.MinValue;
+        _comboFileLength = -1;
+        _nextComboPollTicks = 0;
+        _comboHitAnim = 0;
+        _comboMissAnim = 0;
+        _comboDragging = false;
+        ResetComboVisuals();
+        UpdateComboTexts();
+    }
+
+    /// <summary>
+    /// Sondea el archivo del puente como mucho cada 50 ms. Solo lee cuando
+    /// cambian la fecha o el tamaño, comparte el archivo con el escritor y no
+    /// marca como leída una escritura parcial (se reintenta en el siguiente
+    /// sondeo).
+    /// </summary>
+    private void PollComboBridge()
+    {
+        if (!_comboBridgeEnabled) return;
+
+        long now = Stopwatch.GetTimestamp();
+        if (now < _nextComboPollTicks) return;
+        _nextComboPollTicks = now + ComboBridgePollTicks;
+
+        string path = _comboBridgePath;
+        DateTime writeUtc;
+        long length;
+
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists) return;
+
+            writeUtc = info.LastWriteTimeUtc;
+            length = info.Length;
+            if (writeUtc == _comboFileWriteUtc && length == _comboFileLength) return;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return;
+        }
+
+        string text;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            text = reader.ReadToEnd();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Archivo bloqueado o truncado en este instante: se reintenta luego.
+            return;
+        }
+
+        if (!ComboSnapshot.TryParse(text, out var snapshot)) return;
+
+        // Solo se marca como leído lo que se ha parseado bien.
+        _comboFileWriteUtc = writeUtc;
+        _comboFileLength = length;
+
+        ApplyComboSnapshot(snapshot, now / (double)Stopwatch.Frequency);
+    }
+
+    private void ApplyComboSnapshot(ComboSnapshot snapshot, double nowSeconds)
+    {
+        var update = _comboTracker.Apply(snapshot, nowSeconds);
+
+        if (update.Reaction == ComboReaction.Hit)
+        {
+            _comboHitAnim = 1.0;
+        }
+        else if (update.Reaction == ComboReaction.Miss)
+        {
+            _comboHitAnim = 0.0;
+            _comboMissAnim = 1.0;
+        }
+        else if (update.Reaction == ComboReaction.Reset)
+        {
+            _comboHitAnim = 0.0;
+            _comboMissAnim = 0.0;
+        }
+
+        if (update.Changed) UpdateComboTexts();
+    }
+
+    private void UpdateComboTexts()
+    {
+        bool hasData = _comboTracker.HasData;
+        ComboValueText.Text = (hasData ? _comboTracker.Combo : 0).ToString(CultureInfo.InvariantCulture);
+        ComboMaxText.Text = (hasData ? _comboTracker.MaxCombo : 0).ToString(CultureInfo.InvariantCulture);
+        ComboMissCountText.Text = (hasData ? _comboTracker.Misses : 0).ToString(CultureInfo.InvariantCulture);
+        double accuracy = hasData ? _comboTracker.Accuracy : 0;
+        ComboAccText.Text = (accuracy * 100.0).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+    }
+
+    /// <summary>Aplica tamaño, color, opacidad y posición guardados en el perfil.</summary>
+    private void ApplyComboHudStyle()
+    {
+        var hud = _profile.Animation.ComboHud ?? new ComboHudSettings();
+        double size = double.IsFinite(hud.Size)
+            ? Math.Clamp(hud.Size, ComboHudSettings.MinSize, ComboHudSettings.MaxSize)
+            : ComboHudSettings.DefaultSize;
+        double x = double.IsFinite(hud.X) ? Math.Clamp(hud.X, 0, ComboHudSettings.MaxCoordinate) : 0;
+        double y = double.IsFinite(hud.Y) ? Math.Clamp(hud.Y, 0, ComboHudSettings.MaxCoordinate) : 0;
+
+        var parsed = Rgba.Parse(hud.Color, Rgba.White);
+        _comboBaseColor = new Rgba(parsed.R, parsed.G, parsed.B, 1f);
+
+        _comboNumberColor = PartColor(hud.Number, _comboBaseColor);
+        _comboStatsColor = PartColor(hud.Stats, _comboBaseColor);
+        _comboMissColor = PartColor(hud.Miss, _comboBaseColor);
+
+        _comboNumberStyle = hud.Number.Style;
+        _comboStatsStyle = hud.Stats.Style;
+        _comboMissStyle = hud.Miss.Style;
+        _comboNumberIntensity = Math.Clamp(hud.Number.Intensity, ComboPartSettings.MinIntensity, ComboPartSettings.MaxIntensity);
+        _comboStatsIntensity = Math.Clamp(hud.Stats.Intensity, ComboPartSettings.MinIntensity, ComboPartSettings.MaxIntensity);
+        _comboMissIntensity = Math.Clamp(hud.Miss.Intensity, ComboPartSettings.MinIntensity, ComboPartSettings.MaxIntensity);
+
+        double opacity = double.IsFinite(hud.Opacity)
+            ? Math.Clamp(hud.Opacity, ComboHudSettings.MinOpacity, ComboHudSettings.MaxOpacity)
+            : ComboHudSettings.DefaultOpacity;
+        _comboOpacity = opacity * Math.Clamp((double)parsed.A, 0.0, 1.0);
+
+        ComboValueText.FontSize = size;
+        double secondary = Math.Max(11, size * 0.30);
+        double label = Math.Max(9, size * 0.20);
+        double miss = Math.Max(14, size * 0.44);
+
+        ComboMaxText.FontSize = secondary;
+        ComboMissCountText.FontSize = secondary;
+        ComboAccText.FontSize = secondary;
+        ComboMaxLabel.FontSize = label;
+        ComboMissLabel.FontSize = label;
+        ComboAccLabel.FontSize = label;
+        ComboMissText.FontSize = miss;
+
+        // Tipografía del HUD: sin elección, el número conserva Consolas y las
+        // estadísticas Segoe UI; con elección, las dos partes la comparten.
+        FontFamily numberFamily = FontChoice.Resolve(hud.FontFamily,
+            new FontFamily(FontChoice.ComboNumberDefault));
+        FontFamily statsFamily = FontChoice.Resolve(hud.FontFamily,
+            new FontFamily(FontChoice.ComboStatsDefault));
+        var weight = hud.FontBold ? FontWeights.Bold : FontWeights.Normal;
+        var style = hud.FontItalic ? FontStyles.Italic : FontStyles.Normal;
+
+        ComboValueText.FontFamily = numberFamily;
+        ComboValueText.FontWeight = weight;
+        ComboValueText.FontStyle = style;
+
+        ComboMaxText.FontFamily = statsFamily;
+        ComboMissCountText.FontFamily = statsFamily;
+        ComboAccText.FontFamily = statsFamily;
+        ComboMaxText.FontWeight = weight;
+        ComboMissCountText.FontWeight = weight;
+        ComboAccText.FontWeight = weight;
+        ComboMaxText.FontStyle = style;
+        ComboMissCountText.FontStyle = style;
+        ComboAccText.FontStyle = style;
+
+        ComboMaxLabel.FontFamily = statsFamily;
+        ComboMissLabel.FontFamily = statsFamily;
+        ComboAccLabel.FontFamily = statsFamily;
+        ComboMaxLabel.FontStyle = style;
+        ComboMissLabel.FontStyle = style;
+        ComboAccLabel.FontStyle = style;
+
+        ComboMissText.FontFamily = statsFamily;
+        ComboMissText.FontWeight = weight;
+        ComboMissText.FontStyle = style;
+
+        Canvas.SetLeft(ComboWidget, x);
+        Canvas.SetTop(ComboWidget, y);
+
+        ResetComboVisuals();
+    }
+
+    private void ResetComboVisuals()
+    {
+        ResetPartTransform(ComboNumberScale, ComboNumberSlide);
+        ResetPartTransform(ComboStatsScale, ComboStatsSlide);
+        ResetPartTransform(ComboMissScale, ComboMissSlide);
+        ComboMissText.Opacity = 0;
+
+        _comboValueBrush.Color = ColorInterop.ToColor(_comboNumberColor);
+
+        Color stats = ColorInterop.ToColor(_comboStatsColor);
+        _comboSecondaryBrush.Color = Color.FromArgb(184, stats.R, stats.G, stats.B);
+        _comboLabelBrush.Color = Color.FromArgb(128, stats.R, stats.G, stats.B);
+
+        ComboMissText.Foreground = new SolidColorBrush(ColorInterop.ToColor(_comboMissColor));
+    }
+
+    private static void ResetPartTransform(ScaleTransform scale, TranslateTransform slide)
+    {
+        scale.ScaleX = 1;
+        scale.ScaleY = 1;
+        slide.X = 0;
+        slide.Y = 0;
+    }
+
+    /// <summary>Color efectivo de una parte: el suyo o, si está vacío, el del número.</summary>
+    private static Rgba PartColor(ComboPartSettings part, Rgba fallback) =>
+        Rgba.TryParse(part.Color, out var color) ? color : fallback;
+
+    /// <summary>
+    /// Actualiza visibilidad y animación del widget cada frame: cada parte
+    /// (número, estadísticas y aviso MISS) usa su propio estilo e intensidad;
+    /// el widget solo se muestra si el puente está activo o en modo edición.
+    /// </summary>
+    private void UpdateComboWidget(float dt)
+    {
+        if (!_comboBridgeEnabled)
+        {
+            if (ComboWidget.Opacity != 0) ComboWidget.Opacity = 0;
+            return;
+        }
+
+        double nowSeconds = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+        bool visible = _editing || _comboTracker.IsActive(nowSeconds);
+        ComboWidget.Opacity = visible ? _comboOpacity : 0;
+
+        if (dt > 0f)
+        {
+            _comboHitAnim = Math.Max(0, _comboHitAnim - dt / ComboHitAnimSeconds);
+            _comboMissAnim = Math.Max(0, _comboMissAnim - dt / ComboMissAnimSeconds);
+        }
+
+        if (!visible) return;
+
+        float hit = (float)_comboHitAnim;
+        float miss = (float)_comboMissAnim;
+
+        AnimateComboPart(_comboNumberStyle, _comboNumberIntensity, hit, miss,
+            ComboNumberScale, ComboNumberSlide);
+
+        AnimateComboPart(_comboStatsStyle, _comboStatsIntensity, hit, miss,
+            ComboStatsScale, ComboStatsSlide);
+
+        AnimateComboPart(_comboMissStyle, _comboMissIntensity, hit, miss,
+            ComboMissScale, ComboMissSlide);
+
+        // El aviso MISS siempre se sacude: es feedback de fallo, no adorno.
+        double shake = miss > 0
+            ? Math.Sin((1.0 - miss) * Math.PI * 6.0)
+              * Math.Min(10.0, ComboValueText.FontSize * 0.16)
+              * Math.Pow(miss, 1.5)
+            : 0;
+        ComboMissSlide.X += shake;
+
+        // Colores: el número se aclara al acertar y vira a rojo al fallar; las
+        // estadísticas solo se aclaran; el MISS mantiene el color de su parte.
+        Color numberBase = ColorInterop.ToColor(_comboNumberColor);
+        double redMix = Math.Clamp(miss * 1.6, 0.0, 1.0);
+        double whiteMix = Math.Clamp(hit * 0.35, 0.0, 1.0) * (1.0 - redMix);
+        _comboValueBrush.Color = LerpColor(LerpColor(numberBase, ComboMissColor, redMix), Colors.White, whiteMix);
+
+        Color statsBase = ColorInterop.ToColor(_comboStatsColor);
+        Color statsHit = LerpColor(statsBase, Colors.White, Math.Clamp(hit * 0.35, 0.0, 1.0));
+        _comboSecondaryBrush.Color = Color.FromArgb(184, statsHit.R, statsHit.G, statsHit.B);
+        _comboLabelBrush.Color = Color.FromArgb(128, statsHit.R, statsHit.G, statsHit.B);
+
+        ComboMissText.Opacity = miss <= 0
+            ? 0
+            : Math.Clamp(miss * 2.0, 0.0, 1.0) * (0.55 + 0.45 * Math.Abs(Math.Sin(miss * Math.PI * 5.0)));
+    }
+
+    /// <summary>
+    /// Aplica el estilo y la intensidad de una parte del HUD. <paramref name="hit"/>
+    /// va de 1 (justo al acertar) a 0; <paramref name="miss"/> igual al fallar.
+    /// </summary>
+    private static void AnimateComboPart(ComboAnimationStyle style, double intensity,
+        float hit, float miss, ScaleTransform scale, TranslateTransform slide)
+    {
+        ResetPartTransform(scale, slide);
+        if (style == ComboAnimationStyle.None) return;
+
+        double k = Math.Clamp(intensity, 0.0, 1.0);
+        double t = 1.0 - hit;            // tiempo transcurrido desde el acierto (0..1)
+        double beat = Math.Clamp(hit, 0.0, 1.0);
+
+        switch (style)
+        {
+            case ComboAnimationStyle.Pulse:
+            {
+                double s = 1.0 + 0.22 * k * beat * beat;
+                scale.ScaleX = s;
+                scale.ScaleY = s;
+                break;
+            }
+
+            case ComboAnimationStyle.Pop:
+            {
+                // Crece de golpe y vuelve con un rebote elástico que se apaga.
+                double s = 1.0 + k * 0.42 * Math.Exp(-4.5 * t) * Math.Sin(Math.PI * (0.5 + t * 2.2));
+                s = Math.Max(0.7, s);
+                scale.ScaleX = s;
+                scale.ScaleY = s;
+                break;
+            }
+
+            case ComboAnimationStyle.Bounce:
+            {
+                // Salta hacia arriba y cae, perdiendo altura en cada rebote.
+                double lift = k * 34.0 * Math.Abs(Math.Sin(Math.PI * t * 2.0)) * Math.Exp(-3.4 * t);
+                slide.Y = -lift * (1.0 - Math.Clamp(miss, 0.0, 1.0) * 0.5);
+                break;
+            }
+
+            case ComboAnimationStyle.Slide:
+            {
+                // Entra desde la izquierda y se asienta.
+                slide.X = -k * 56.0 * beat * beat;
+                break;
+            }
+
+            case ComboAnimationStyle.Flip:
+            {
+                // Gira sobre su eje vertical: se comprime en horizontal y vuelve.
+                double squeeze = Math.Clamp(Math.Abs(Math.Cos(Math.PI * t * 1.6)) * Math.Exp(-3.0 * t), 0.0, 1.0);
+                scale.ScaleX = 1.0 - k * 0.92 * squeeze;
+                break;
+            }
+
+            case ComboAnimationStyle.Burn:
+            {
+                // Parpadeo rápido y temblor mínimo, como una llama.
+                double flicker = 0.5 + 0.5 * Math.Sin(t * 62.0 + beat * 8.0);
+                double s = 1.0 + k * 0.10 * flicker * beat;
+                scale.ScaleX = s;
+                scale.ScaleY = s;
+                slide.X = k * 1.6 * Math.Sin(t * 48.0) * beat;
+                break;
+            }
+        }
+    }
+
+    private static Color LerpColor(Color a, Color b, double t)
+    {
+        double k = Math.Clamp(t, 0.0, 1.0);
+        return Color.FromRgb(
+            (byte)Math.Round(a.R + (b.R - a.R) * k),
+            (byte)Math.Round(a.G + (b.G - a.G) * k),
+            (byte)Math.Round(a.B + (b.B - a.B) * k));
+    }
+
+    // ---- Arrastre del widget de combo en modo edición ----
+
+    private void ComboWidget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_editing || !_comboBridgeEnabled) return;
+
+        var hud = _profile.Animation.ComboHud;
+        if (hud is null) return;
+
+        _comboDragOriginX = hud.X;
+        _comboDragOriginY = hud.Y;
+        _comboDragStart = e.GetPosition(ComboCanvas);
+        _comboDragging = true;
+
+        ComboWidget.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void ComboWidget_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_comboDragging) return;
+        if (e.LeftButton != MouseButtonState.Pressed) return;
+
+        var hud = _profile.Animation.ComboHud;
+        if (hud is null) return;
+
+        var pos = e.GetPosition(ComboCanvas);
+        double dx = pos.X - _comboDragStart.X;
+        double dy = pos.Y - _comboDragStart.Y;
+
+        // Snap a 2 px, igual que las teclas.
+        hud.X = Math.Clamp(Math.Round((_comboDragOriginX + dx) / 2) * 2, 0, ComboHudSettings.MaxCoordinate);
+        hud.Y = Math.Clamp(Math.Round((_comboDragOriginY + dy) / 2) * 2, 0, ComboHudSettings.MaxCoordinate);
+
+        Canvas.SetLeft(ComboWidget, hud.X);
+        Canvas.SetTop(ComboWidget, hud.Y);
+        RefreshCanvasSize();
+        _dirty = true;
+        e.Handled = true;
+    }
+
+    private void ComboWidget_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_comboDragging) return;
+
+        ComboWidget.ReleaseMouseCapture();
+        _comboDragging = false;
+        e.Handled = true;
     }
 
     private void UpdateMetricsPanel(long now)
@@ -738,6 +1527,15 @@ public partial class OverlayWindow : Window
         {
             if (enabled) AttachDragHandlers(visual);
             else DetachDragHandlers(visual);
+        }
+
+        // El widget de combo solo recibe el ratón en edición (para arrastrarlo).
+        ComboWidget.IsHitTestVisible = enabled && _comboBridgeEnabled;
+        if (enabled && _comboBridgeEnabled) UpdateComboTexts();
+        else if (_comboDragging)
+        {
+            ComboWidget.ReleaseMouseCapture();
+            _comboDragging = false;
         }
 
         if (enabled) Activate();
@@ -915,7 +1713,7 @@ public partial class OverlayWindow : Window
         RestoreCanvasSize();
 
         _settings.WindowLeft = Left;
-        _settings.WindowTop = Top;
+        _settings.WindowTop = Top + _appliedTopBand;
         PersistState();
 
         RestoreAfterMove();
@@ -930,7 +1728,8 @@ public partial class OverlayWindow : Window
             !double.IsNaN(left) && !double.IsNaN(top))
         {
             Left = left;
-            Top = top;
+            // La posición guardada no incluye la franja de notas de arriba.
+            Top = top - _appliedTopBand;
         }
 
         _moving = false;
@@ -1074,6 +1873,8 @@ public partial class OverlayWindow : Window
     }
 
     private void Menu_Visual_Click(object sender, RoutedEventArgs e) => RaiseSettings(SettingsTab.Visual);
+
+    private void Menu_Combo_Click(object sender, RoutedEventArgs e) => RaiseSettings(SettingsTab.Combo);
 
     private void Menu_Size_Click(object sender, RoutedEventArgs e) => RaiseSettings(SettingsTab.Size);
 

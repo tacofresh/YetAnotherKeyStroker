@@ -31,8 +31,8 @@ Ve a la [última release](https://github.com/tacofresh/YetAnotherKeyStroker/rele
 
 | Archivo | Tamaño | Para quién |
 |---|---|---|
-| `YetAnotherKeyStroker-v1.0.2-win-x64.zip` | ~350 KB | Ya tienes el [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) instalado |
-| `YetAnotherKeyStroker-v1.0.2-win-x64-selfcontained.zip` | ~58 MB | No quieres instalar nada: lleva el runtime dentro |
+| `YetAnotherKeyStroker-v2.0.0-win-x64.zip` | ~350 KB | Ya tienes el [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) instalado |
+| `YetAnotherKeyStroker-v2.0.0-win-x64-selfcontained.zip` | ~58 MB | No quieres instalar nada: lleva el runtime dentro |
 
 Requiere **Windows 10 u 11 de 64 bits**. Descomprime y ejecuta `KeyOverlay.exe` (el nombre del archivo se mantiene para no romper tus accesos directos); cada ZIP incluye un `LEEME.txt` con los primeros pasos.
 
@@ -57,11 +57,18 @@ Para abrirlo: **Más información → Ejecutar de todas formas**. Si prefieres n
   alterna con `Ctrl+Alt+C` o desde el menú.
 - **Listo para OBS**: transparencia real con `AllowsTransparency`, o fondo chroma key
   sólido configurable si prefieres ese flujo.
-- **Panel de configuración** en tres pestañas (Visual, Tamaño, Teclas) con
+- **Panel de configuración** en cuatro pestañas (Visual, Combo, Tamaño, Teclas) con
   previsualización en vivo, escala global, tamaño de canvas automático o manual,
   arrastre de teclas directo sobre el overlay y **alta de teclas** desde el propio
   panel: un botón que captura la siguiente tecla física o un desplegable con todo el
   teclado agrupado, incluidas flechas, F13–F24, numpad, multimedia y la tecla Menú.
+- **Apariencia configurable**: selector de color HSV, marco y animación por tecla,
+  cuatro estilos para la barra de métricas (clásica, minimal, neón y píldora), su
+  alineación (izquierda, centro o derecha), tipografía propia en cuatro grupos y un
+  visualizador de notas al pulsar (cinco estilos, con notas largas que dejan estela).
+- **HUD de combo para juegos de ritmo**: puente con **Friday Night Funkin'** (Psych
+  Engine, V-Slice y Codename) que lee el combo y las estadísticas de la partida y las
+  dibuja con animaciones por partes e instalación asistida desde el panel.
 - **Perfiles en JSON** en `%APPDATA%\KeyOverlay\profiles\`, editables a mano y con
   escritura atómica (un corte a mitad de guardado no corrompe el archivo).
 - **Interfaz en español e inglés**, con cambio en caliente sin reiniciar.

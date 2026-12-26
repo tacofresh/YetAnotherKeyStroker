@@ -9,4 +9,11 @@
     <RootNamespace>KeyOverlay.Core</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Adaptadores del puente de combo FNF, incrustados para exportarlos/instalarlos sin archivos sueltos. -->
+    <EmbeddedResource Include="Bridge\Scripts\KeyOverlayBridge_psych.lua" LogicalName="KeyOverlay.Core.Bridge.Scripts.KeyOverlayBridge_psych.lua" />
+    <EmbeddedResource Include="Bridge\Scripts\KeyOverlayBridge_codename.hx" LogicalName="KeyOverlay.Core.Bridge.Scripts.KeyOverlayBridge_codename.hx" />
+    <EmbeddedResource Include="Bridge\Scripts\KeyOverlayBridge_vslice.hxc" LogicalName="KeyOverlay.Core.Bridge.Scripts.KeyOverlayBridge_vslice.hxc" />
+  </ItemGroup>
+
 </Project>

@@ -1,10 +1,15 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
+using KeyOverlay.App.Controls;
 using KeyOverlay.App.Localization;
+using KeyOverlay.App.Rendering;
 using KeyOverlay.Core.Animation;
+using KeyOverlay.Core.Bridge;
 using KeyOverlay.Core.Models;
 using KeyOverlay.Core.Storage;
+using Microsoft.Win32;
 
 namespace KeyOverlay.App;
 
@@ -21,6 +26,12 @@ public partial class SettingsWindow : Window
     private OverlayProfile _working = new();
     private KeyBinding? _selectedKey;
     private readonly List<KeyEntry> _entries = new();
+
+    /// <summary>Paneles de sliders propios de cada motor de animación.</summary>
+    private readonly Dictionary<AnimationMode, FrameworkElement> _modePanels = new();
+
+    private AnimationMode _shownMode;
+    private bool _otherModesOpen;
 
     /// <summary>
     /// True mientras el botón de captura está escuchando. El overlay entrega la
@@ -66,6 +77,18 @@ public partial class SettingsWindow : Window
     /// <summary>False hasta que el constructor ha terminado de enlazar todo.</summary>
     private bool _ready;
 
+    /// <summary>Refresca el estado del puente de combo mientras el panel está abierto.</summary>
+    private readonly DispatcherTimer _comboTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+
+    /// <summary>Fondo del cuadro de ruta cuando hay texto sin confirmar.</summary>
+    private static readonly Brush _dirtyPathBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x40, 0x4F, 0x9C, 0xFF)));
+
+    private static Brush Frozen(SolidColorBrush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
+
     public SettingsWindow(OverlayWindow overlay, SettingsTab tab = SettingsTab.Visual)
     {
         // Se asigna ANTES de InitializeComponent: los manejadores del XAML pueden
@@ -74,8 +97,16 @@ public partial class SettingsWindow : Window
 
         InitializeComponent();
 
+        InitModePanels();
+
         foreach (var mode in Enum.GetValues<AnimationMode>())
             ModeCombo.Items.Add(new AnimationModeEntry(mode));
+
+        RebuildBorderAnimCombo();
+        RebuildNoteCombos();
+        RebuildComboAnimCombo();
+        RebuildHudStyleCombo();
+        RebuildFontCombos();
 
         FpsCombo.Items.Add("60");
         FpsCombo.Items.Add("120");
@@ -100,7 +131,12 @@ public partial class SettingsWindow : Window
         {
             Loc.Changed -= OnLanguageChanged;
             EndKeyCapture();
+            _comboTimer.Stop();
         };
+
+        // La línea de estado del puente se refresca sola mientras el panel está abierto.
+        _comboTimer.Tick += ComboStateTimer_Tick;
+        _comboTimer.Start();
     }
 
     /// <summary>Lleva el foco a una pestaña concreta.</summary>
@@ -183,7 +219,13 @@ public partial class SettingsWindow : Window
         if (!_ready) return;
 
         RebuildModeCombo();
+        RebuildBorderAnimCombo();
+        RebuildNoteCombos();
+        RebuildComboAnimCombo();
+        RebuildHudStyleCombo();
+        RebuildFontCombos();
         BuildAddKeyCombo();
+        UpdateOtherModesToggle();
         SyncLanguageCombo();
         UpdateDerivedLabels();
 
@@ -208,6 +250,222 @@ public partial class SettingsWindow : Window
             ModeCombo.SelectedItem = ModeEntryFor(mode2);
         _suppressEvents = false;
     }
+
+    /// <summary>Asocia cada motor con su panel de sliders propios.</summary>
+    private void InitModePanels()
+    {
+        _modePanels[AnimationMode.ScrollingLane] = LanePanel;
+        _modePanels[AnimationMode.PulseGlow] = PulsePanel;
+        _modePanels[AnimationMode.ScalePopRipple] = PopPanel;
+        _modePanels[AnimationMode.NeonEdge] = NeonPanel;
+        _modePanels[AnimationMode.ImpactShake] = ImpactPanel;
+        _modePanels[AnimationMode.RippleFill] = FillPanel;
+        _modePanels[AnimationMode.BeatFlash] = FlashPanel;
+        _modePanels[AnimationMode.LightSweep] = SweepPanel;
+        _modePanels[AnimationMode.HeartbeatPulse] = HeartbeatPanel;
+        UpdateOtherModesToggle();
+    }
+
+    /// <summary>
+    /// Coloca el panel del motor activo debajo de Presentación y el resto dentro
+    /// del desplegable «Otros motores», para no mostrar 27 sliders de golpe.
+    /// </summary>
+    private void SyncModePanels(AnimationMode mode)
+    {
+        _shownMode = mode;
+
+        foreach (var panel in _modePanels.Values)
+            if (panel.Parent is Panel parent) parent.Children.Remove(panel);
+
+        foreach (var (panelMode, panel) in _modePanels)
+            (panelMode == mode ? ActiveModeHost : OtherModesHost).Children.Add(panel);
+
+        bool hasOthers = OtherModesHost.Children.Count > 0;
+        OtherModesToggle.Visibility = hasOthers ? Visibility.Visible : Visibility.Collapsed;
+        OtherModesHost.Visibility = hasOthers && _otherModesOpen ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateOtherModesToggle()
+    {
+        OtherModesToggle.Content = (_otherModesOpen ? "▾ " : "▸ ") + Loc.T("Btn_OtherModes");
+    }
+
+    private void OtherModesToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _otherModesOpen = !_otherModesOpen;
+        OtherModesHost.Visibility = _otherModesOpen ? Visibility.Visible : Visibility.Collapsed;
+        UpdateOtherModesToggle();
+    }
+
+    /// <summary>Rellena «Animación del marco» conservando la entrada seleccionada.</summary>
+    private void RebuildBorderAnimCombo()
+    {
+        var previous = (BorderAnimCombo.SelectedItem as BorderAnimationEntry)?.Mode
+            ?? _selectedKey?.BorderAnimation
+            ?? BorderAnimationMode.Auto;
+
+        bool wasSuppressed = _suppressEvents;
+        _suppressEvents = true;
+        BorderAnimCombo.Items.Clear();
+        foreach (var mode in Enum.GetValues<BorderAnimationMode>())
+            BorderAnimCombo.Items.Add(new BorderAnimationEntry(mode));
+
+        BorderAnimCombo.SelectedItem = BorderAnimEntryFor(previous);
+        _suppressEvents = wasSuppressed;
+    }
+
+    private void BorderAnim_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!CanApplyWith(BorderAnimCombo) || _selectedKey is null) return;
+        if (BorderAnimCombo.SelectedItem is not BorderAnimationEntry entry) return;
+
+        _selectedKey.BorderAnimation = entry.Mode;
+        ApplyLive();
+    }
+
+    /// <summary>Rellena el desplegable del aspecto del HUD conservando la selección.</summary>
+    private void RebuildHudStyleCombo()
+    {
+        var previous = (HudStyleCombo.SelectedItem as HudStyleEntry)?.Style
+            ?? _working.Animation.HudStyle;
+
+        bool wasSuppressed = _suppressEvents;
+        _suppressEvents = true;
+
+        HudStyleCombo.Items.Clear();
+        foreach (var style in Enum.GetValues<HudStyle>())
+            HudStyleCombo.Items.Add(new HudStyleEntry(style));
+        HudStyleCombo.SelectedItem = HudStyleEntryFor(previous);
+
+        var previousAlignment = (HudAlignmentCombo.SelectedItem as HudAlignmentEntry)?.Alignment
+            ?? _working.Animation.HudAlignment;
+
+        HudAlignmentCombo.Items.Clear();
+        foreach (var alignment in Enum.GetValues<HudAlignment>())
+            HudAlignmentCombo.Items.Add(new HudAlignmentEntry(alignment));
+        HudAlignmentCombo.SelectedItem = HudAlignmentEntryFor(previousAlignment);
+
+        _suppressEvents = wasSuppressed;
+    }
+
+    /// <summary>Rellena los desplegables de notas (estilo y dirección) conservando la selección.</summary>
+    private void RebuildNoteCombos()
+    {
+        var previousStyle = (NoteStyleCombo.SelectedItem as NoteStyleEntry)?.Style
+            ?? _working.Animation.NoteStyle;
+        var previousDirection = (NoteDirectionCombo.SelectedItem as NoteDirectionEntry)?.Direction
+            ?? _working.Animation.NoteDirection;
+
+        bool wasSuppressed = _suppressEvents;
+        _suppressEvents = true;
+
+        NoteStyleCombo.Items.Clear();
+        foreach (var style in Enum.GetValues<NoteStyle>())
+            NoteStyleCombo.Items.Add(new NoteStyleEntry(style));
+        NoteStyleCombo.SelectedItem = NoteStyleEntryFor(previousStyle);
+
+        NoteDirectionCombo.Items.Clear();
+        foreach (var direction in Enum.GetValues<NoteScrollDirection>())
+            NoteDirectionCombo.Items.Add(new NoteDirectionEntry(direction));
+        NoteDirectionCombo.SelectedItem = NoteDirectionEntryFor(previousDirection);
+
+        _suppressEvents = wasSuppressed;
+    }
+
+    /// <summary>Rellena los desplegables de animación de las tres partes del combo.</summary>
+    private void RebuildComboAnimCombo()
+    {
+        if (ComboNumberAnimCombo is null) return;
+
+        var hud = _working.Animation.ComboHud ?? new ComboHudSettings();
+        var current = new[]
+        {
+            (ComboNumberAnimCombo, hud.Number.Style),
+            (ComboStatsAnimCombo, hud.Stats.Style),
+            (ComboMissAnimCombo, hud.Miss.Style)
+        };
+
+        bool wasSuppressed = _suppressEvents;
+        _suppressEvents = true;
+
+        foreach (var (combo, fallback) in current)
+        {
+            var previous = (combo.SelectedItem as ComboAnimEntry)?.Style ?? fallback;
+            combo.Items.Clear();
+            foreach (var style in Enum.GetValues<ComboAnimationStyle>())
+                combo.Items.Add(new ComboAnimEntry(style));
+            combo.SelectedItem = ComboAnimEntryFor(combo, previous);
+        }
+
+        _suppressEvents = wasSuppressed;
+    }
+
+    /// <summary>Rellena los desplegables de tipografía con las fuentes instaladas.</summary>
+    private void RebuildFontCombos()
+    {
+        if (LabelFontCombo is null) return;
+
+        var combos = new[] { LabelFontCombo, FooterFontCombo, HudFontCombo, ComboFontCombo };
+        var selected = new[]
+        {
+            (LabelFontCombo.SelectedItem as FontEntry)?.Name ?? _working.Animation.LabelFontFamily,
+            (FooterFontCombo.SelectedItem as FontEntry)?.Name ?? _working.Animation.FooterFontFamily,
+            (HudFontCombo.SelectedItem as FontEntry)?.Name ?? _working.Animation.HudFontFamily,
+            (ComboFontCombo.SelectedItem as FontEntry)?.Name ?? _working.Animation.ComboHud?.FontFamily ?? ""
+        };
+
+        bool wasSuppressed = _suppressEvents;
+        _suppressEvents = true;
+
+        var entries = BuildFontEntries();
+        for (int i = 0; i < combos.Length; i++)
+        {
+            combos[i].ItemsSource = entries;
+            combos[i].SelectedIndex = IndexOfFont(entries, selected[i]);
+        }
+
+        _suppressEvents = wasSuppressed;
+    }
+
+    /// <summary>«Predeterminada» + todas las familias instaladas, ya ordenadas.</summary>
+    private static List<FontEntry> BuildFontEntries()
+    {
+        var entries = new List<FontEntry>
+        {
+            new(string.Empty, Loc.T("Font_Default"), new FontFamily(FontChoice.LabelDefault))
+        };
+
+        foreach (var family in FontChoice.InstalledFamilies())
+            entries.Add(new FontEntry(family.Source, family.Source, family));
+
+        return entries;
+    }
+
+    private static int IndexOfFont(IReadOnlyList<FontEntry> entries, string name)
+    {
+        for (int i = 0; i < entries.Count; i++)
+            if (string.Equals(entries[i].Name, name, StringComparison.OrdinalIgnoreCase)) return i;
+        return 0;
+    }
+
+    /// <summary>Elige en el desplegable el renglón guardado en el perfil.</summary>
+    private static void SelectFont(ComboBox combo, string name)
+    {
+        foreach (var item in combo.Items)
+        {
+            if (item is FontEntry entry && string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedItem = item;
+                return;
+            }
+        }
+
+        if (combo.Items.Count > 0) combo.SelectedIndex = 0;
+    }
+
+    /// <summary>Nombre elegido en un desplegable de tipografía; vacío es «Predeterminada».</summary>
+    private static string SelectedFont(ComboBox combo) =>
+        (combo.SelectedItem as FontEntry)?.Name ?? string.Empty;
 
     private void RefreshKeysListText()
     {
@@ -275,6 +533,7 @@ public partial class SettingsWindow : Window
         MouseCheck.IsChecked = _working.CaptureMouseButtons;
 
         ModeCombo.SelectedItem = ModeEntryFor(anim.Mode);
+        SyncModePanels(anim.Mode);
         FpsCombo.SelectedItem = anim.ClampedFps.ToString();
 
         OpacitySlider.Value = Math.Clamp(anim.BackgroundOpacity, 0, 1);
@@ -302,13 +561,59 @@ public partial class SettingsWindow : Window
         HeartbeatPeriodSlider.Value = Math.Clamp(anim.HeartbeatPeriod, 0.25, 2);
         HeartbeatStrengthSlider.Value = Math.Clamp(anim.HeartbeatStrength, 0, 2);
 
+        NotesCheck.IsChecked = anim.ShowNotes;
+        NoteStyleCombo.SelectedItem = NoteStyleEntryFor(anim.NoteStyle);
+        NoteDirectionCombo.SelectedItem = NoteDirectionEntryFor(anim.NoteDirection);
+        NoteSpeedSlider.Value = Math.Clamp(anim.NoteSpeed, 40, 600);
+        NoteSizeSlider.Value = Math.Clamp(anim.NoteSize, 6, 36);
+        NoteOpacitySlider.Value = Math.Clamp(anim.NoteOpacity, 0.1, 1);
+
+        bool autoBand = !(anim.NoteBandHeight > 0);
+        NoteBandAutoCheck.IsChecked = autoBand;
+        NoteBandSlider.IsEnabled = !autoBand;
+        NoteBandSlider.Value = autoBand
+            ? Math.Clamp(NoteField.AutoBandHeight(anim), NoteBandSlider.Minimum, NoteBandSlider.Maximum)
+            : Math.Clamp(anim.NoteBandHeight, NoteBandSlider.Minimum, NoteBandSlider.Maximum);
+
         LabelFontSlider.Value = Math.Clamp(anim.LabelFontSize, 8, 64);
         FooterFontSlider.Value = Math.Clamp(anim.FooterFontSize, 6, 32);
+        SelectFont(LabelFontCombo, anim.LabelFontFamily);
+        SelectFont(FooterFontCombo, anim.FooterFontFamily);
+        SelectFont(HudFontCombo, anim.HudFontFamily);
+        HudBoldCheck.IsChecked = anim.HudFontBold;
+        HudItalicCheck.IsChecked = anim.HudFontItalic;
+        LabelBoldCheck.IsChecked = anim.LabelFontBold;
+        LabelItalicCheck.IsChecked = anim.LabelFontItalic;
+        FooterBoldCheck.IsChecked = anim.FooterFontBold;
+        FooterItalicCheck.IsChecked = anim.FooterFontItalic;
         LabelColorBox.Text = anim.LabelColor;
         FooterColorBox.Text = anim.FooterColor;
 
         HudColorBox.Text = anim.HudBackgroundColor;
         HudOpacitySlider.Value = Math.Clamp(anim.HudOpacity, 0.05, 1);
+        HudStyleCombo.SelectedItem = HudStyleEntryFor(anim.HudStyle);
+        HudAlignmentCombo.SelectedItem = HudAlignmentEntryFor(anim.HudAlignment);
+
+        var combo = anim.ComboHud ??= new ComboHudSettings();
+        ComboHudCheck.IsChecked = combo.Enabled;
+        ComboSizeSlider.Value = Math.Clamp(combo.Size, ComboHudSettings.MinSize, ComboHudSettings.MaxSize);
+        ComboOpacitySlider.Value = Math.Clamp(combo.Opacity, ComboHudSettings.MinOpacity, ComboHudSettings.MaxOpacity);
+
+        ComboNumberAnimCombo.SelectedItem = ComboAnimEntryFor(ComboNumberAnimCombo, combo.Number.Style);
+        ComboNumberIntensitySlider.Value = Math.Clamp(combo.Number.Intensity, ComboPartSettings.MinIntensity, ComboPartSettings.MaxIntensity);
+        ComboNumberColorBox.Text = combo.Number.Color ?? combo.Color;
+
+        ComboStatsAnimCombo.SelectedItem = ComboAnimEntryFor(ComboStatsAnimCombo, combo.Stats.Style);
+        ComboStatsIntensitySlider.Value = Math.Clamp(combo.Stats.Intensity, ComboPartSettings.MinIntensity, ComboPartSettings.MaxIntensity);
+        ComboStatsColorBox.Text = combo.Stats.Color ?? "";
+
+        ComboMissAnimCombo.SelectedItem = ComboAnimEntryFor(ComboMissAnimCombo, combo.Miss.Style);
+        ComboMissIntensitySlider.Value = Math.Clamp(combo.Miss.Intensity, ComboPartSettings.MinIntensity, ComboPartSettings.MaxIntensity);
+        ComboMissColorBox.Text = combo.Miss.Color ?? "";
+
+        ComboPathBox.Text = _overlay.ComboBridgePath;
+
+        UpdateComboState();
 
         ChromaCheck.IsChecked = anim.ChromaKeyEnabled;
         ChromaColorBox.Text = anim.ChromaKeyColor;
@@ -360,6 +665,40 @@ public partial class SettingsWindow : Window
     {
         ScaleLabel.Text = Loc.F("Lbl_Scale", ScaleSlider.Value.ToString("0"));
         PaddingLabel.Text = Loc.F("Lbl_Padding", PaddingSlider.Value.ToString("0"));
+        NoteBandLabel.Text = Loc.F(
+            NoteBandAutoCheck.IsChecked == true ? "Lbl_NoteBandHeightAuto" : "Lbl_NoteBandHeight",
+            NoteBandSlider.Value.ToString("0"));
+
+        // Valor actual junto a cada etiqueta para no tener que abrir nada más.
+        OpacityLabel.Text = $"{Loc.T("Lbl_Opacity")}: {OpacitySlider.Value * 100:0} %";
+        RadiusLabel.Text = $"{Loc.T("Lbl_CornerRadius")}: {RadiusSlider.Value:0} px";
+        GlowLabel.Text = $"{Loc.T("Lbl_Glow")}: {GlowSlider.Value:0.##}";
+
+        PulseDecayLabel.Text = $"{Loc.T("Lbl_PulseDecay")}: {PulseDecaySlider.Value:0.00}";
+        PopAmountLabel.Text = $"{Loc.T("Lbl_PopAmount")}: {PopAmountSlider.Value:0.00}";
+        RippleLabel.Text = $"{Loc.T("Lbl_Ripple")}: {RippleSlider.Value:0.00}";
+        LaneSpeedLabel.Text = $"{Loc.T("Lbl_LaneSpeed")}: {LaneSpeedSlider.Value:0}";
+        LaneScrollLabel.Text = $"{Loc.T("Lbl_LaneScroll")}: {LaneScrollSlider.Value:0}";
+        LaneHeightLabel.Text = $"{Loc.T("Lbl_LaneHeight")}: {LaneHeightSlider.Value:0}";
+        LaneFadeLabel.Text = $"{Loc.T("Lbl_LaneFade")}: {LaneFadeSlider.Value:0.00}";
+        NeonDurationLabel.Text = $"{Loc.T("Lbl_NeonDuration")}: {NeonDurationSlider.Value:0.00}";
+        NeonScaleLabel.Text = $"{Loc.T("Lbl_NeonScale")}: {NeonScaleSlider.Value:0.00}";
+        ShakeAmountLabel.Text = $"{Loc.T("Lbl_ShakeAmount")}: {ShakeAmountSlider.Value:0.0}";
+        ShakeFreqLabel.Text = $"{Loc.T("Lbl_ShakeFreq")}: {ShakeFrequencySlider.Value:0}";
+        FillRiseLabel.Text = $"{Loc.T("Lbl_FillRise")}: {FillRiseSlider.Value:0.00}";
+        FillFadeLabel.Text = $"{Loc.T("Lbl_FillFade")}: {FillFadeSlider.Value:0.00}";
+        FlashDecayLabel.Text = $"{Loc.T("Lbl_FlashDecay")}: {FlashDecaySlider.Value:0.00}";
+        FlashStrengthLabel.Text = $"{Loc.T("Lbl_FlashStrength")}: {FlashStrengthSlider.Value:0.00}";
+        SweepDurationLabel.Text = $"{Loc.T("Lbl_SweepDuration")}: {SweepDurationSlider.Value:0.00}";
+        SweepWidthLabel.Text = $"{Loc.T("Lbl_SweepWidth")}: {SweepWidthSlider.Value:0.00}";
+        HeartbeatPeriodLabel.Text = $"{Loc.T("Lbl_HeartbeatPeriod")}: {HeartbeatPeriodSlider.Value:0.00}";
+        HeartbeatStrengthLabel.Text = $"{Loc.T("Lbl_HeartbeatStrength")}: {HeartbeatStrengthSlider.Value:0.00}";
+        LabelFontLabel.Text = $"{Loc.T("Lbl_LabelFont")}: {LabelFontSlider.Value:0}";
+        FooterFontLabel.Text = $"{Loc.T("Lbl_FooterFont")}: {FooterFontSlider.Value:0}";
+        NoteSpeedLabel.Text = $"{Loc.T("Lbl_NoteSpeed")}: {NoteSpeedSlider.Value:0}";
+        NoteSizeLabel.Text = $"{Loc.T("Lbl_NoteSize")}: {NoteSizeSlider.Value:0}";
+        NoteOpacityLabel.Text = $"{Loc.T("Lbl_NoteOpacity")}: {NoteOpacitySlider.Value * 100:0} %";
+        HudOpacityLabel.Text = $"{Loc.T("Lbl_HudOpacity")}: {HudOpacitySlider.Value * 100:0} %";
 
         var contentWidth = _working.Keys.Count == 0
             ? 64
@@ -474,15 +813,30 @@ public partial class SettingsWindow : Window
                 NeonDurationSlider, NeonScaleSlider, ShakeAmountSlider, ShakeFrequencySlider,
                 FillRiseSlider, FillFadeSlider, FlashDecaySlider, FlashStrengthSlider,
                 SweepDurationSlider, SweepWidthSlider, HeartbeatPeriodSlider, HeartbeatStrengthSlider,
+                NotesCheck, NoteStyleCombo, NoteDirectionCombo,
+                NoteSpeedSlider, NoteSizeSlider, NoteOpacitySlider,
+                NoteBandSlider, NoteBandAutoCheck,
                 LabelsCheck, CountersCheck, KpsCheck, TotalCheck, PeakCheck,
                 LabelFontSlider, FooterFontSlider, LabelColorBox, FooterColorBox,
-                HudColorBox, HudOpacitySlider, ChromaColorBox, MouseCheck))
+                LabelFontCombo, FooterFontCombo, LabelBoldCheck, LabelItalicCheck,
+                FooterBoldCheck, FooterItalicCheck, ComboFontCombo,
+                HudFontCombo, HudBoldCheck, HudItalicCheck,
+                ComboFontBoldCheck, ComboFontItalicCheck,
+                HudColorBox, HudOpacitySlider, HudStyleCombo, HudAlignmentCombo,
+                ChromaColorBox, MouseCheck,
+                ComboHudCheck, ComboSizeSlider, ComboOpacitySlider,
+                ComboNumberAnimCombo, ComboNumberIntensitySlider, ComboNumberColorBox,
+                ComboStatsAnimCombo, ComboStatsIntensitySlider, ComboStatsColorBox,
+                ComboMissAnimCombo, ComboMissIntensitySlider, ComboMissColorBox))
             return;
 
         var anim = _working.Animation;
 
         if (ModeCombo.SelectedItem is AnimationModeEntry modeEntry)
+        {
             anim.Mode = modeEntry.Mode;
+            if (_shownMode != anim.Mode) SyncModePanels(anim.Mode);
+        }
 
         if (FpsCombo.SelectedItem is string fps && int.TryParse(fps, out int value))
             anim.TargetFps = value;
@@ -512,6 +866,34 @@ public partial class SettingsWindow : Window
         anim.HeartbeatPeriod = HeartbeatPeriodSlider.Value;
         anim.HeartbeatStrength = HeartbeatStrengthSlider.Value;
 
+        anim.ShowNotes = NotesCheck.IsChecked == true;
+        if (NoteStyleCombo.SelectedItem is NoteStyleEntry styleEntry)
+            anim.NoteStyle = styleEntry.Style;
+        if (NoteDirectionCombo.SelectedItem is NoteDirectionEntry directionEntry)
+            anim.NoteDirection = directionEntry.Direction;
+        anim.NoteSpeed = NoteSpeedSlider.Value;
+        anim.NoteSize = NoteSizeSlider.Value;
+        anim.NoteOpacity = NoteOpacitySlider.Value;
+
+        if (NoteBandAutoCheck.IsChecked == true)
+        {
+            anim.NoteBandHeight = 0;
+            double autoHeight = NoteField.AutoBandHeight(anim);
+            if (Math.Abs(NoteBandSlider.Value - autoHeight) > 0.01)
+            {
+                bool wasSuppressed = _suppressEvents;
+                _suppressEvents = true;
+                NoteBandSlider.Value = Math.Clamp(autoHeight, NoteBandSlider.Minimum, NoteBandSlider.Maximum);
+                _suppressEvents = wasSuppressed;
+            }
+        }
+        else
+        {
+            anim.NoteBandHeight = Math.Clamp(NoteBandSlider.Value, NoteField.MinManualBand, NoteField.MaxManualBand);
+        }
+
+        UpdateDerivedLabels();
+
         anim.ShowLabels = LabelsCheck.IsChecked == true;
         anim.ShowCounters = CountersCheck.IsChecked == true;
         anim.ShowKps = KpsCheck.IsChecked == true;
@@ -520,16 +902,310 @@ public partial class SettingsWindow : Window
 
         anim.LabelFontSize = LabelFontSlider.Value;
         anim.FooterFontSize = FooterFontSlider.Value;
+        anim.LabelFontFamily = SelectedFont(LabelFontCombo);
+        anim.FooterFontFamily = SelectedFont(FooterFontCombo);
+        anim.LabelFontBold = LabelBoldCheck.IsChecked == true;
+        anim.LabelFontItalic = LabelItalicCheck.IsChecked == true;
+        anim.FooterFontBold = FooterBoldCheck.IsChecked == true;
+        anim.FooterFontItalic = FooterItalicCheck.IsChecked == true;
         if (Rgba.TryParse(LabelColorBox.Text, out _)) anim.LabelColor = LabelColorBox.Text.Trim();
         if (Rgba.TryParse(FooterColorBox.Text, out _)) anim.FooterColor = FooterColorBox.Text.Trim();
 
         if (Rgba.TryParse(HudColorBox.Text, out _)) anim.HudBackgroundColor = HudColorBox.Text.Trim();
         anim.HudOpacity = HudOpacitySlider.Value;
+        if (HudStyleCombo.SelectedItem is HudStyleEntry hudStyleEntry)
+            anim.HudStyle = hudStyleEntry.Style;
+        if (HudAlignmentCombo.SelectedItem is HudAlignmentEntry hudAlignmentEntry)
+            anim.HudAlignment = hudAlignmentEntry.Alignment;
+        anim.HudFontFamily = SelectedFont(HudFontCombo);
+        anim.HudFontBold = HudBoldCheck.IsChecked == true;
+        anim.HudFontItalic = HudItalicCheck.IsChecked == true;
 
         if (Rgba.TryParse(ChromaColorBox.Text, out _)) anim.ChromaKeyColor = ChromaColorBox.Text.Trim();
 
         _working.CaptureMouseButtons = MouseCheck.IsChecked == true;
 
+        var combo = anim.ComboHud ??= new ComboHudSettings();
+        combo.Enabled = ComboHudCheck.IsChecked == true;
+        combo.Size = Math.Clamp(ComboSizeSlider.Value, ComboHudSettings.MinSize, ComboHudSettings.MaxSize);
+        combo.Opacity = Math.Clamp(ComboOpacitySlider.Value, ComboHudSettings.MinOpacity, ComboHudSettings.MaxOpacity);
+        combo.FontFamily = SelectedFont(ComboFontCombo);
+        combo.FontBold = ComboFontBoldCheck.IsChecked == true;
+        combo.FontItalic = ComboFontItalicCheck.IsChecked == true;
+
+        // El color del número es el principal: si el usuario lo cambia, las partes
+        // que heredan lo siguen. Las cajas vacías significan «heredar».
+        string numberColor = string.IsNullOrWhiteSpace(ComboNumberColorBox.Text)
+            ? combo.Color
+            : ComboNumberColorBox.Text.Trim();
+        if (Rgba.TryParse(numberColor, out _)) combo.Color = numberColor;
+
+        ReadComboPart(ComboNumberAnimCombo, ComboNumberIntensitySlider, ComboNumberColorBox, combo.Number, combo.Color);
+        ReadComboPart(ComboStatsAnimCombo, ComboStatsIntensitySlider, ComboStatsColorBox, combo.Stats, null);
+        ReadComboPart(ComboMissAnimCombo, ComboMissIntensitySlider, ComboMissColorBox, combo.Miss, null);
+
+        ApplyLive();
+        UpdateComboIntensityState();
+    }
+
+    /// <summary>
+    /// Copia una parte del HUD desde sus controles. <paramref name="inheritColor"/>
+    /// null significa que la caja vacía se guarda como «heredar»; si trae color,
+    /// ese es el valor válido al que vuelve una caja ilegible.
+    /// </summary>
+    private static void ReadComboPart(ComboBox animCombo, Slider intensity, TextBox colorBox,
+        ComboPartSettings part, string? inheritColor)
+    {
+        if (animCombo.SelectedItem is ComboAnimEntry entry) part.Style = entry.Style;
+        part.Intensity = Math.Clamp(intensity.Value, ComboPartSettings.MinIntensity, ComboPartSettings.MaxIntensity);
+
+        string text = colorBox.Text.Trim();
+        if (text.Length == 0)
+            part.Color = inheritColor;
+        else if (Rgba.TryParse(text, out _))
+            part.Color = text;
+    }
+
+    // ------------------------------------------------------------ combo (FNF)
+
+    /// <summary>La casilla del HUD cambia con la misma ruta que el resto del estilo.</summary>
+    private void Combo_Changed(object sender, RoutedEventArgs e) => Visual_Changed(sender, e);
+
+    /// <summary>
+    /// La ruta del puente no forma parte del perfil: se guarda como preferencia de
+    /// aplicación, igual que el idioma, al salir del campo o pulsar Enter.
+    /// </summary>
+    private void ComboPath_Commit(object sender, RoutedEventArgs e) => CommitComboPath();
+
+    private void ComboPath_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter) return;
+
+        e.Handled = true;
+        CommitComboPath();
+    }
+
+    /// <summary>Solo marca el texto como pendiente: la ruta se aplica al confirmar.</summary>
+    private void Combo_Dirty(object sender, TextChangedEventArgs e)
+    {
+        if (!CanApplyWith(ComboPathBox)) return;
+
+        ComboPathBox.Background = _dirtyPathBrush;
+    }
+
+    private void CommitComboPath()
+    {
+        if (!CanApplyWith(ComboPathBox)) return;
+
+        string text = ComboPathBox.Text.Trim();
+        string resolved = ComboBridgeFile.ResolvePath(text);
+
+        if (text.Length > 0 && !IsAcceptablePath(text, resolved))
+            MessageBox.Show(Loc.T("Combo_InvalidPath"), Loc.T("Product_Name"));
+
+        _overlay.ApplyComboBridgePath(text.Length == 0 ? null : text);
+
+        bool wasSuppressed = _suppressEvents;
+        _suppressEvents = true;
+        ComboPathBox.Text = resolved;
+        ComboPathBox.Background = Brushes.Transparent;
+        _suppressEvents = wasSuppressed;
+
+        UpdateComboState();
+    }
+
+    private static bool IsAcceptablePath(string text, string resolved)
+    {
+        string normalized = text.Trim();
+        return !string.IsNullOrEmpty(resolved) &&
+               (normalized.Contains('\\') || normalized.Contains('/') ||
+                normalized.Equals(resolved, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Abre el selector de juegos: instala el adaptador y activa el HUD.</summary>
+    private void ComboDetect_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApplyWith(ComboPathBox, ComboHudCheck)) return;
+
+        var picker = new FnfGamePickerWindow { Owner = this };
+        if (picker.ShowDialog() != true || picker.Result is not { Ok: true } result) return;
+
+        _overlay.ApplyComboBridgePath(result.BridgePath);
+        if (picker.ChosenGame is { } chosen) _overlay.RememberComboGame(chosen.ExecutablePath, chosen.Engine);
+
+        bool wasSuppressed = _suppressEvents;
+        _suppressEvents = true;
+        ComboPathBox.Text = _overlay.ComboBridgePath;
+        ComboPathBox.Background = Brushes.Transparent;
+        ComboHudCheck.IsChecked = true;
+        _suppressEvents = wasSuppressed;
+
+        CommitComboHudEnabled();
+        UpdateComboState();
+
+        MessageBox.Show(
+            Loc.F("Combo_Installed", string.Join("\n", result.Files)),
+            Loc.T("Product_Name"),
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
+    /// <summary>Elige a mano el archivo JSON del puente.</summary>
+    private void ComboBrowse_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApplyWith(ComboPathBox)) return;
+
+        var dialog = new SaveFileDialog
+        {
+            Title = Loc.T("Lbl_ComboBridgeFile"),
+            FileName = ComboBridgeFile.FileName,
+            Filter = "JSON (*.json)|*.json|Todos los archivos|*.*",
+            InitialDirectory = System.IO.Path.GetDirectoryName(_overlay.ComboBridgePath) ?? ""
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        _overlay.ApplyComboBridgePath(dialog.FileName);
+
+        bool wasSuppressed = _suppressEvents;
+        _suppressEvents = true;
+        ComboPathBox.Text = _overlay.ComboBridgePath;
+        ComboPathBox.Background = Brushes.Transparent;
+        _suppressEvents = wasSuppressed;
+
+        UpdateComboState();
+    }
+
+    private void ComboResetPath_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApplyWith(ComboPathBox)) return;
+
+        _overlay.ApplyComboBridgePath(null);
+
+        bool wasSuppressed = _suppressEvents;
+        _suppressEvents = true;
+        ComboPathBox.Text = _overlay.ComboBridgePath;
+        ComboPathBox.Background = Brushes.Transparent;
+        _suppressEvents = wasSuppressed;
+
+        UpdateComboState();
+        MessageBox.Show(Loc.T("Combo_ResetPath"), Loc.T("Product_Name"));
+    }
+
+    /// <summary>
+    /// Reescribe lo que falte en el juego donde se instaló el adaptador (por
+    /// ejemplo, tras actualizar el mod, que se lleva el bloque de global.hx).
+    /// No cambia la ruta del puente ni la casilla del HUD.
+    /// </summary>
+    private void ComboRepair_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApplyWith(ComboPathBox)) return;
+
+        var game = _overlay.LastComboGame;
+        if (game is null)
+        {
+            MessageBox.Show(
+                Loc.T("Combo_RepairNoGame"),
+                Loc.T("Product_Name"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        var result = FnfGameInstaller.Install(game, repair: true);
+
+        if (!result.Ok)
+        {
+            MessageBox.Show(
+                result.Error,
+                Loc.T("Product_Name"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        _overlay.RememberComboGame(game.ExecutablePath, game.Engine);
+        UpdateComboState();
+
+        MessageBox.Show(
+            result.Files.Count == 0
+                ? Loc.T("Combo_RepairComplete")
+                : Loc.F("Combo_Repaired", string.Join("\n", result.Files)),
+            Loc.T("Product_Name"),
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
+    /// <summary>Activa o desactiva el HUD y lo aplica al overlay al instante.</summary>
+    private void CommitComboHudEnabled()
+    {
+        var anim = _working.Animation;
+        var combo = anim.ComboHud ??= new ComboHudSettings();
+        combo.Enabled = ComboHudCheck.IsChecked == true;
+
+        ApplyLive();
+        UpdateComboState();
+    }
+
+    /// <summary>Texto de estado del puente, refrescado por un temporizador.</summary>
+    private void UpdateComboState()
+    {
+        if (!_ready || ComboStateLabel is null || _overlay is null) return;
+
+        var anim = _working.Animation;
+        if (anim.ComboHud?.Enabled != true)
+        {
+            ComboStateLabel.Text = Loc.T("Combo_StateOff");
+            return;
+        }
+
+        var tracker = _overlay.ComboTracker;
+        if (!tracker.HasData)
+        {
+            ComboStateLabel.Text = Loc.T("Combo_StateIdle");
+            return;
+        }
+
+        if (!_overlay.IsComboBridgeActive)
+        {
+            ComboStateLabel.Text = Loc.T("Combo_StateWaiting");
+            return;
+        }
+
+        string engine = tracker.Engine.Length == 0 ? "?" : tracker.Engine;
+        ComboStateLabel.Text = Loc.F(
+            "Combo_StateActive",
+            engine,
+            tracker.Combo.ToString(),
+            tracker.Misses.ToString());
+    }
+
+    private void ComboStateTimer_Tick(object? sender, EventArgs e) => UpdateComboState();
+
+    private void NoteBandAuto_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!CanApplyWith(NoteBandAutoCheck, NoteBandSlider, NoteSpeedSlider)) return;
+
+        var anim = _working.Animation;
+        bool auto = NoteBandAutoCheck.IsChecked == true;
+        NoteBandSlider.IsEnabled = !auto;
+
+        if (auto)
+        {
+            anim.NoteSpeed = NoteSpeedSlider.Value;
+            anim.NoteBandHeight = 0;
+            bool wasSuppressed = _suppressEvents;
+            _suppressEvents = true;
+            NoteBandSlider.Value = Math.Clamp(NoteField.AutoBandHeight(anim), NoteBandSlider.Minimum, NoteBandSlider.Maximum);
+            _suppressEvents = wasSuppressed;
+        }
+        else
+        {
+            // Al pasar a manual se parte de la altura automática que se veía.
+            anim.NoteBandHeight = Math.Clamp(NoteBandSlider.Value, NoteField.MinManualBand, NoteField.MaxManualBand);
+        }
+
+        UpdateDerivedLabels();
         ApplyLive();
     }
 
@@ -676,6 +1352,10 @@ public partial class SettingsWindow : Window
             XBox.Text = _selectedKey.X.ToString("0");
             YBox.Text = _selectedKey.Y.ToString("0");
             KeyRadiusSlider.Value = Math.Clamp(_selectedKey.CornerRadius, 0, 48);
+            BorderThicknessSlider.Value = Math.Clamp(
+                double.IsFinite(_selectedKey.BorderThickness) ? _selectedKey.BorderThickness : 1.5, 0, 12);
+            BorderAnimCombo.SelectedItem = BorderAnimEntryFor(_selectedKey.BorderAnimation);
+            ShowBorderColor();
         }
         else
         {
@@ -683,6 +1363,22 @@ public partial class SettingsWindow : Window
         }
 
         _suppressEvents = false;
+    }
+
+    /// <summary>Color efectivo del marco: el elegido o, si está vacío, el derivado de la tecla.</summary>
+    private static Rgba EffectiveBorderColor(KeyBinding key) =>
+        Rgba.Parse(key.BorderColor, Rgba.Parse(key.Color, Rgba.White).Scale(0.55f));
+
+    /// <summary>Refleja en la caja hexa el color del marco (fijo o automático).</summary>
+    private void ShowBorderColor()
+    {
+        if (_selectedKey is null) return;
+
+        bool previous = _suppressEvents;
+        _suppressEvents = true;
+        BorderColorBox.Text = EffectiveBorderColor(_selectedKey).ToString();
+        BorderColorBox.BorderBrush = new SolidColorBrush(Color.FromRgb(0x2E, 0x36, 0x44));
+        _suppressEvents = previous;
     }
 
     private void KeyField_Changed(object sender, TextChangedEventArgs e)
@@ -708,6 +1404,38 @@ public partial class SettingsWindow : Window
         ApplyLive();
     }
 
+    private void BorderThickness_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_suppressEvents || _selectedKey is null) return;
+
+        _selectedKey.BorderThickness = BorderThicknessSlider.Value;
+        ApplyLive();
+    }
+
+    private void BorderColorBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!CanApplyWith(BorderColorBox)) return;
+
+        bool valid = Rgba.TryParse(BorderColorBox.Text, out _);
+        BorderColorBox.BorderBrush = valid
+            ? new SolidColorBrush(Color.FromRgb(0x2E, 0x36, 0x44))
+            : Brushes.IndianRed;
+
+        if (!valid || _selectedKey is null) return;
+
+        _selectedKey.BorderColor = BorderColorBox.Text.Trim();
+        ApplyLive();
+    }
+
+    private void BorderColorAuto_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApply || _selectedKey is null) return;
+
+        _selectedKey.BorderColor = "";
+        ShowBorderColor();
+        ApplyLive();
+    }
+
     private void ColorBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (!CanApplyWith(ColorBox)) return;
@@ -720,8 +1448,133 @@ public partial class SettingsWindow : Window
         if (!valid || _selectedKey is null) return;
 
         _selectedKey.Color = ColorBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(_selectedKey.BorderColor)) ShowBorderColor();
         RefreshSelectedSummary();
         ApplyLive();
+    }
+
+    /// <summary>
+    /// Abre la rueda de color para el campo «…» que se pulsó. El diálogo aplica el
+    /// color en vivo (por eso se ve al instante en el overlay) y devuelve el valor
+    /// original si se cancela.
+    /// </summary>
+    private void ColorPicker_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApply) return;
+        if (sender is not Button { Tag: string target }) return;
+
+        var anim = _working.Animation;
+
+        TextBox box;
+        Rgba current;
+        Action<string> apply;
+        bool borderWasAuto = false;
+
+        switch (target)
+        {
+            case "label":
+                box = LabelColorBox;
+                current = Rgba.Parse(box.Text, Rgba.White);
+                apply = text => anim.LabelColor = text;
+                break;
+
+            case "footer":
+                box = FooterColorBox;
+                current = Rgba.Parse(box.Text, Rgba.White);
+                apply = text => anim.FooterColor = text;
+                break;
+
+            case "hud":
+                box = HudColorBox;
+                current = Rgba.Parse(box.Text, Rgba.Black);
+                apply = text => anim.HudBackgroundColor = text;
+                break;
+
+            case "chroma":
+                box = ChromaColorBox;
+                current = Rgba.Parse(box.Text, Rgba.Black);
+                apply = text => anim.ChromaKeyColor = text;
+                break;
+
+            case "combo-number":
+            case "combo-stats":
+            case "combo-miss":
+            {
+                var combo = anim.ComboHud ??= new ComboHudSettings();
+                ComboPartSettings part = target switch
+                {
+                    "combo-number" => combo.Number,
+                    "combo-stats" => combo.Stats,
+                    _ => combo.Miss
+                };
+
+                box = target switch
+                {
+                    "combo-number" => ComboNumberColorBox,
+                    "combo-stats" => ComboStatsColorBox,
+                    _ => ComboMissColorBox
+                };
+
+                // Vacío = heredar del número: el selector arranca en ese color.
+                current = Rgba.Parse(string.IsNullOrWhiteSpace(part.Color) ? combo.Color : part.Color,
+                    Rgba.Parse(combo.Color, Rgba.White));
+                apply = text => part.Color = text;
+                break;
+            }
+
+            case "key":
+                if (_selectedKey is null) return;
+                box = ColorBox;
+                current = Rgba.Parse(box.Text, Rgba.White);
+                apply = text =>
+                {
+                    if (_selectedKey is not null) _selectedKey.Color = text;
+                };
+                break;
+
+            case "border":
+                if (_selectedKey is null) return;
+                box = BorderColorBox;
+                current = EffectiveBorderColor(_selectedKey);
+                borderWasAuto = string.IsNullOrWhiteSpace(_selectedKey.BorderColor);
+                apply = text =>
+                {
+                    if (_selectedKey is not null) _selectedKey.BorderColor = text;
+                };
+                break;
+
+            default:
+                return;
+        }
+
+        var picker = new ColorPickerWindow(current, color =>
+        {
+            string text = color.ToString();
+
+            _suppressEvents = true;
+            box.Text = text;
+            _suppressEvents = false;
+
+            apply(text);
+
+            if (target == "key") RefreshSelectedSummary();
+
+            ApplyLive();
+        })
+        {
+            Owner = this
+        };
+
+        picker.ShowDialog();
+
+        if (target == "border" && borderWasAuto && picker.DialogResult != true && _selectedKey is not null)
+        {
+            // Cancelar un marco automático lo deja otra vez en automático en vez de
+            // fijarlo al color derivado que se usó como valor inicial de la rueda.
+            _selectedKey.BorderColor = "";
+            ShowBorderColor();
+            ApplyLive();
+        }
     }
 
     private void ApplyColorToAll_Click(object sender, RoutedEventArgs e)
@@ -738,6 +1591,44 @@ public partial class SettingsWindow : Window
             key.Color = _selectedKey.Color;
 
         RefreshKeyList();
+        ApplyLive();
+    }
+
+    /// <summary>
+    /// Copia el tamaño y el color del marco de la tecla seleccionada al resto,
+    /// previa confirmación: para elegir otro marco basta con seleccionar otra tecla.
+    /// </summary>
+    private void BorderToAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApply || _selectedKey is null) return;
+
+        int others = _working.Keys.Count - 1;
+        if (others <= 0) return;
+
+        double thickness = double.IsFinite(_selectedKey.BorderThickness) ? _selectedKey.BorderThickness : 1.5;
+        string color = string.IsNullOrWhiteSpace(_selectedKey.BorderColor)
+            ? Loc.T("Btn_Auto")
+            : EffectiveBorderColor(_selectedKey).ToString();
+        BorderAnimationMode animation = Enum.IsDefined(_selectedKey.BorderAnimation)
+            ? _selectedKey.BorderAnimation
+            : BorderAnimationMode.Auto;
+
+        var answer = MessageBox.Show(
+            Loc.F("Msg_ApplyBorderAll", _selectedKey.DisplayLabel, thickness.ToString("0.##"), color,
+                Loc.T("BorderAnim_" + animation), others),
+            Loc.T("Product_Name"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (answer != MessageBoxResult.Yes) return;
+
+        foreach (var key in _working.Keys)
+        {
+            key.BorderThickness = thickness;
+            key.BorderColor = _selectedKey.BorderColor;
+            key.BorderAnimation = animation;
+        }
+
         ApplyLive();
     }
 
@@ -964,6 +1855,111 @@ public partial class SettingsWindow : Window
             if (entry.Mode == mode) return entry;
 
         return null;
+    }
+
+    /// <summary>Entrada de «Animación del marco»: etiqueta traducida según el idioma activo.</summary>
+    private sealed record BorderAnimationEntry(BorderAnimationMode Mode)
+    {
+        public override string ToString() => Loc.T("BorderAnim_" + Mode);
+    }
+
+    private BorderAnimationEntry? BorderAnimEntryFor(BorderAnimationMode mode)
+    {
+        foreach (BorderAnimationEntry entry in BorderAnimCombo.Items)
+            if (entry.Mode == mode) return entry;
+
+        return null;
+    }
+
+    /// <summary>Entrada del desplegable «Aspecto del HUD».</summary>
+    private sealed record HudStyleEntry(HudStyle Style)
+    {
+        public override string ToString() => Loc.T("HudStyle_" + Style);
+    }
+
+    private HudStyleEntry? HudStyleEntryFor(HudStyle style)
+    {
+        foreach (HudStyleEntry entry in HudStyleCombo.Items)
+            if (entry.Style == style) return entry;
+
+        return null;
+    }
+
+    /// <summary>Entrada del desplegable «Alineación HUD».</summary>
+    private sealed record HudAlignmentEntry(HudAlignment Alignment)
+    {
+        public override string ToString() => Loc.T("HudAlignment_" + Alignment);
+    }
+
+    private HudAlignmentEntry? HudAlignmentEntryFor(HudAlignment alignment)
+    {
+        foreach (HudAlignmentEntry entry in HudAlignmentCombo.Items)
+            if (entry.Alignment == alignment) return entry;
+
+        return null;
+    }
+
+    /// <summary>Entrada del desplegable «Estilo de la nota».</summary>
+    private sealed record NoteStyleEntry(NoteStyle Style)
+    {
+        public override string ToString() => Loc.T("NoteStyle_" + Style);
+    }
+
+    private NoteStyleEntry? NoteStyleEntryFor(NoteStyle style)
+    {
+        foreach (NoteStyleEntry entry in NoteStyleCombo.Items)
+            if (entry.Style == style) return entry;
+
+        return null;
+    }
+
+    /// <summary>Entrada del desplegable «Dirección» de las notas.</summary>
+    private sealed record NoteDirectionEntry(NoteScrollDirection Direction)
+    {
+        public override string ToString() => Loc.T("NoteDir_" + Direction);
+    }
+
+    private NoteDirectionEntry? NoteDirectionEntryFor(NoteScrollDirection direction)
+    {
+        foreach (NoteDirectionEntry entry in NoteDirectionCombo.Items)
+            if (entry.Direction == direction) return entry;
+
+        return null;
+    }
+
+    /// <summary>Entrada del desplegable de animación del HUD de combo.</summary>
+    private sealed record ComboAnimEntry(ComboAnimationStyle Style)
+    {
+        public override string ToString() => Loc.T("ComboAnim_" + Style);
+    }
+
+    private ComboAnimEntry? ComboAnimEntryFor(ComboBox combo, ComboAnimationStyle style)
+    {
+        foreach (ComboAnimEntry entry in combo.Items)
+            if (entry.Style == style) return entry;
+
+        return null;
+    }
+
+    /// <summary>La intensidad solo se puede ajustar si el estilo anima algo.</summary>
+    private void UpdateComboIntensityState()
+    {
+        if (ComboNumberIntensitySlider is null) return;
+
+        var hud = _working.Animation.ComboHud;
+
+        SetIntensityEnabled(ComboNumberAnimCombo, ComboNumberIntensitySlider, hud?.Number.Style);
+        SetIntensityEnabled(ComboStatsAnimCombo, ComboStatsIntensitySlider, hud?.Stats.Style);
+        SetIntensityEnabled(ComboMissAnimCombo, ComboMissIntensitySlider, hud?.Miss.Style);
+
+        static void SetIntensityEnabled(ComboBox combo, Slider slider, ComboAnimationStyle? fallback)
+        {
+            ComboAnimationStyle style = (combo.SelectedItem as ComboAnimEntry)?.Style
+                ?? fallback
+                ?? ComboAnimationStyle.Pulse;
+
+            slider.IsEnabled = style != ComboAnimationStyle.None;
+        }
     }
 
     /// <summary>Entrada del desplegable de teclas: encabezado de grupo o tecla.</summary>

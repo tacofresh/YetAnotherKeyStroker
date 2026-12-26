@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using KeyOverlay.Core.Bridge;
 using KeyOverlay.Core.Input;
 
 namespace KeyOverlay.Core.Models;
@@ -33,6 +34,87 @@ public enum AnimationMode
 
     /// <summary>Latido doble continuo mientras la tecla está mantenida.</summary>
     HeartbeatPulse
+}
+
+/// <summary>
+/// Animación propia del marco de una tecla sobre el tamaño y color elegidos.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum BorderAnimationMode
+{
+    /// <summary>Sin efecto propio: acompaña a la animación de la tecla.</summary>
+    Auto,
+
+    /// <summary>Late y se ilumina al pulsar; sigue latiendo mientras se mantiene.</summary>
+    Pulse,
+
+    /// <summary>Brilla y se apaga suavemente en reposo.</summary>
+    Breathing,
+
+    /// <summary>Recorre los colores del arcoíris en reposo.</summary>
+    Rainbow,
+
+    /// <summary>Destello blanco seco al pulsar.</summary>
+    Flash
+}
+
+/// <summary>Estilo de las notas que salen al pulsar cada tecla.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum NoteStyle
+{
+    /// <summary>Píldora redondeada con brillo.</summary>
+    Pill,
+
+    /// <summary>Cometa con cabeza brillante y cola degradada.</summary>
+    Comet,
+
+    /// <summary>Rombo (chispa) que gira suavemente.</summary>
+    Diamond,
+
+    /// <summary>Anillo/onda que se expande mientras viaja.</summary>
+    Ring,
+
+    /// <summary>Nota musical (♪) que se balancea.</summary>
+    MusicNote
+}
+
+/// <summary>Aspecto de la barra de métricas (TOTAL/KPS/PEAK).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum HudStyle
+{
+    /// <summary>Caja oscura con borde fino: el aspecto de siempre.</summary>
+    Classic,
+
+    /// <summary>Sin caja: solo los números, con una sombra suave para que se lean.</summary>
+    Minimal,
+
+    /// <summary>Borde y halo del color de acento (el del KPS).</summary>
+    Neon,
+
+    /// <summary>Fondo translúcido claro y borde definido.</summary>
+    Pill
+}
+
+/// <summary>Posición horizontal del grupo TOTAL/KPS/PEAK dentro de la barra.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum HudAlignment
+{
+    /// <summary>Pegado al borde izquierdo: el aspecto de siempre.</summary>
+    Left,
+
+    /// <summary>Centrado en la barra.</summary>
+    Center,
+
+    /// <summary>Pegado al borde derecho.</summary>
+    Right
+}
+
+/// <summary>Hacia dónde viajan las notas al salir de la tecla.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum NoteScrollDirection
+{
+    Up,
+    Down
 }
 
 /// <summary>
@@ -127,6 +209,38 @@ public sealed class AnimationSettings
     /// <summary>Intensidad del latido (0..2).</summary>
     public double HeartbeatStrength { get; set; } = 1.0;
 
+    // ---- Notas al pulsar ----
+    /// <summary>Lanza una nota flotante desde cada tecla pulsada.</summary>
+    public bool ShowNotes { get; set; }
+
+    /// <summary>Estilo de las notas (píldora, cometa, rombo, anillo o nota musical).</summary>
+    public NoteStyle NoteStyle { get; set; } = NoteStyle.Pill;
+
+    /// <summary>Dirección en la que viajan las notas desde la tecla.</summary>
+    public NoteScrollDirection NoteDirection { get; set; } = NoteScrollDirection.Up;
+
+    /// <summary>Velocidad de las notas en píxeles por segundo.</summary>
+    public double NoteSpeed { get; set; } = 180;
+
+    /// <summary>Tamaño base de la nota en píxeles.</summary>
+    public double NoteSize { get; set; } = 14;
+
+    /// <summary>Opacidad máxima de las notas (0..1).</summary>
+    public double NoteOpacity { get; set; } = 0.95;
+
+    /// <summary>
+    /// Altura del área de notas en píxeles (hasta dónde viajan desde la tecla).
+    /// 0 = automática: velocidad × 0,8 s, entre 96 y 280 px.
+    /// </summary>
+    public double NoteBandHeight { get; set; }
+
+    // ---- HUD de combo (puente FNF) ----
+    /// <summary>
+    /// Ajustes del widget de combo alimentado por el puente local de archivo.
+    /// Null en perfiles antiguos: ProfileStore lo repara al cargar.
+    /// </summary>
+    public ComboHudSettings ComboHud { get; set; } = new();
+
     // ---- Presentación ----
     public bool ShowLabels { get; set; } = true;
     public bool ShowCounters { get; set; } = true;
@@ -148,14 +262,46 @@ public sealed class AnimationSettings
     public double LabelFontSize { get; set; } = 22;
     public string LabelColor { get; set; } = "#FFFFFFFF";
 
+    /// <summary>Fuente de la etiqueta de cada tecla. Vacío = la del sistema.</summary>
+    public string LabelFontFamily { get; set; } = "";
+
+    /// <summary>Etiqueta en negrita.</summary>
+    public bool LabelFontBold { get; set; }
+
+    /// <summary>Etiqueta en cursiva.</summary>
+    public bool LabelFontItalic { get; set; }
+
     public double FooterFontSize { get; set; } = 11;
     public string FooterColor { get; set; } = "#DCFFFFFF";
 
+    /// <summary>Fuente del pie (contador y KPS). Vacío = la del sistema.</summary>
+    public string FooterFontFamily { get; set; } = "";
+
+    /// <summary>Pie en negrita (es como se dibuja por defecto).</summary>
+    public bool FooterFontBold { get; set; } = true;
+
+    /// <summary>Pie en cursiva.</summary>
+    public bool FooterFontItalic { get; set; }
+
     /// <summary>Fondo del HUD de métricas (formato #AARRGGBB).</summary>
     public string HudBackgroundColor { get; set; } = "#CC0E1118";
-
     /// <summary>Opacidad global del HUD (0..1) además de la del color.</summary>
     public double HudOpacity { get; set; } = 1.0;
+
+    /// <summary>Aspecto de la barra de métricas.</summary>
+    public HudStyle HudStyle { get; set; } = HudStyle.Classic;
+
+    /// <summary>Posición de TOTAL/KPS/PEAK dentro de la barra.</summary>
+    public HudAlignment HudAlignment { get; set; } = HudAlignment.Left;
+
+    /// <summary>Fuente de la barra de métricas (TOTAL/KPS/PEAK). Vacío = la del sistema.</summary>
+    public string HudFontFamily { get; set; } = "";
+
+    /// <summary>Números de la barra de métricas en negrita (es su aspecto por defecto).</summary>
+    public bool HudFontBold { get; set; } = true;
+
+    /// <summary>Números de la barra de métricas en cursiva.</summary>
+    public bool HudFontItalic { get; set; }
 
     /// <summary>Fondo chroma key sólido (alternativa a transparencia real para OBS).</summary>
     public bool ChromaKeyEnabled { get; set; }
@@ -186,6 +332,24 @@ public sealed class KeyBinding
     public double Width { get; set; } = 64;
     public double Height { get; set; } = 64;
     public double CornerRadius { get; set; } = 12;
+
+    /// <summary>
+    /// Color del marco en formato #AARRGGBB. Vacío = automático: se deriva del
+    /// color de la tecla como hasta ahora y acompaña a las animaciones.
+    /// </summary>
+    public string BorderColor { get; set; } = "";
+
+    /// <summary>
+    /// Grosor base del marco en píxeles (escala 1). Las animaciones suman su
+    /// variación sobre este valor; 1.5 es el grosor original en reposo.
+    /// </summary>
+    public double BorderThickness { get; set; } = 1.5;
+
+    /// <summary>
+    /// Animación propia del marco (independiente de la animación de la tecla).
+    /// Auto conserva el comportamiento original y hace reaccionar al color propio.
+    /// </summary>
+    public BorderAnimationMode BorderAnimation { get; set; } = BorderAnimationMode.Auto;
 
     [JsonIgnore]
     public string DisplayLabel => string.IsNullOrWhiteSpace(Label)
@@ -274,6 +438,21 @@ public sealed class AppSettings
 
     /// <summary>Idioma de la interfaz: "Spanish" (por defecto) o "English".</summary>
     public string? Language { get; set; }
+
+    /// <summary>
+    /// Ruta del archivo JSON que escriben los scripts adaptadores del puente
+    /// FNF. Null o vacía = <c>%APPDATA%\KeyOverlay\combo-bridge.json</c>.
+    /// </summary>
+    public string? ComboBridgePath { get; set; }
+
+    /// <summary>
+    /// Último juego donde se instaló el adaptador (ruta del ejecutable). Permite
+    /// reparar la instalación con el juego cerrado, que es el caso normal.
+    /// </summary>
+    public string? ComboGamePath { get; set; }
+
+    /// <summary>Motor del último juego instalado ("Psych", "Codename" o "VSlice").</summary>
+    public string? ComboGameEngine { get; set; }
 
     /// <summary>
     /// Última versión cuya actualización descartó el usuario («Volver»). No se

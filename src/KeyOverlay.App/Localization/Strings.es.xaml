@@ -22,6 +22,7 @@
 
     <!-- Pestañas -->
     <sys:String x:Key="Tab_Visual">Visual</sys:String>
+    <sys:String x:Key="Tab_Combo">Combo</sys:String>
     <sys:String x:Key="Tab_Size">Tamaño</sys:String>
     <sys:String x:Key="Tab_Keys">Teclas</sys:String>
 
@@ -29,12 +30,14 @@
     <sys:String x:Key="Sec_Presentation">PRESENTACIÓN</sys:String>
     <sys:String x:Key="Lbl_AnimEngine">Motor de animación</sys:String>
     <sys:String x:Key="Lbl_Fps">FPS de simulación</sys:String>
-    <sys:String x:Key="Lbl_Opacity">Opacidad del cuerpo de las teclas</sys:String>
+    <sys:String x:Key="Sec_Pulse">FLASH / PULSO</sys:String>
+    <sys:String x:Key="Btn_OtherModes">Otros motores (ajustes)</sys:String>
+    <sys:String x:Key="Lbl_Opacity">Opacidad del cuerpo</sys:String>
     <sys:String x:Key="Lbl_CornerRadius">Radio de esquina</sys:String>
 
     <!-- Brillo -->
     <sys:String x:Key="Sec_Glow">BRILLO (PULSE &amp; GLOW)</sys:String>
-    <sys:String x:Key="Lbl_Glow">Intensidad del halo (0–2)</sys:String>
+    <sys:String x:Key="Lbl_Glow">Intensidad del halo</sys:String>
     <sys:String x:Key="Lbl_PulseDecay">Decaimiento del flash (s)</sys:String>
 
     <!-- Rebote -->
@@ -79,6 +82,26 @@
     <sys:String x:Key="Lbl_HeartbeatPeriod">Periodo del latido (s)</sys:String>
     <sys:String x:Key="Lbl_HeartbeatStrength">Intensidad del latido</sys:String>
 
+    <!-- Notas al pulsar -->
+    <sys:String x:Key="Sec_Notes">NOTAS AL PULSAR</sys:String>
+    <sys:String x:Key="Chk_Notes">Mostrar notas al pulsar cada tecla</sys:String>
+    <sys:String x:Key="Lbl_NoteStyle">Estilo de la nota</sys:String>
+    <sys:String x:Key="NoteStyle_Pill">Píldora</sys:String>
+    <sys:String x:Key="NoteStyle_Comet">Cometa</sys:String>
+    <sys:String x:Key="NoteStyle_Diamond">Rombo</sys:String>
+    <sys:String x:Key="NoteStyle_Ring">Anillo</sys:String>
+    <sys:String x:Key="NoteStyle_MusicNote">Nota musical (♪)</sys:String>
+    <sys:String x:Key="Lbl_NoteDirection">Dirección</sys:String>
+    <sys:String x:Key="NoteDir_Up">Hacia arriba</sys:String>
+    <sys:String x:Key="NoteDir_Down">Hacia abajo</sys:String>
+    <sys:String x:Key="Lbl_NoteSpeed">Velocidad (px/s)</sys:String>
+    <sys:String x:Key="Lbl_NoteSize">Tamaño de la nota</sys:String>
+    <sys:String x:Key="Lbl_NoteOpacity">Opacidad de las notas</sys:String>
+    <sys:String x:Key="Lbl_NoteBandHeight">Altura del área de notas: {0} px</sys:String>
+    <sys:String x:Key="Lbl_NoteBandHeightAuto">Altura del área de notas: {0} px (automática)</sys:String>
+    <sys:String x:Key="Chk_NoteBandAuto">Automática</sys:String>
+    <sys:String x:Key="Hint_Notes">Cada nota sale del borde de la tecla al pulsarla y se desvanece al final de la franja; el overlay reserva una franja transparente encima o debajo de las teclas según la dirección, sin mover las teclas de su sitio. La altura del área puede fijarse a mano (96–600 px) o dejarse en automática (velocidad × 0,8, entre 96 y 280 px); si no cabe en pantalla se recorta. Si mantienes una tecla pulsada: Píldora y Cometa estiran su estela, y Anillo, Rombo y ♪ lanzan un chorro continuo hasta soltarla.</sys:String>
+
     <!-- Tipografía -->
     <sys:String x:Key="Sec_Typography">TIPOGRAFÍA</sys:String>
     <sys:String x:Key="Chk_Labels">Etiquetas de tecla</sys:String>
@@ -86,14 +109,32 @@
     <sys:String x:Key="Chk_Kps">KPS por tecla</sys:String>
     <sys:String x:Key="Lbl_LabelFont">Tamaño de etiqueta</sys:String>
     <sys:String x:Key="Lbl_FooterFont">Tamaño del pie (contador/KPS)</sys:String>
+    <sys:String x:Key="Lbl_LabelFontFamily">Tipo de letra (etiqueta)</sys:String>
+    <sys:String x:Key="Lbl_FooterFontFamily">Tipo de letra (pie)</sys:String>
+    <sys:String x:Key="Lbl_ComboFont">Tipo de letra (HUD)</sys:String>
+    <sys:String x:Key="Lbl_HudFontFamily">Tipo de letra (métricas)</sys:String>
+    <sys:String x:Key="Font_Default">Predeterminada</sys:String>
+    <sys:String x:Key="Chk_Bold">Negrita</sys:String>
+    <sys:String x:Key="Chk_Italic">Cursiva</sys:String>
+    <sys:String x:Key="Tip_FontBold">Dibuja estos textos en negrita.</sys:String>
+    <sys:String x:Key="Tip_FontItalic">Dibuja estos textos en cursiva.</sys:String>
     <sys:String x:Key="Lbl_LabelColor">Color etiqueta</sys:String>
     <sys:String x:Key="Lbl_FooterColor">Color pie</sys:String>
 
     <!-- HUD -->
     <sys:String x:Key="Sec_Hud">HUD DE MÉTRICAS</sys:String>
     <sys:String x:Key="Chk_ShowHud">Mostrar HUD</sys:String>
+    <sys:String x:Key="Lbl_HudStyle">Aspecto HUD</sys:String>
     <sys:String x:Key="Lbl_HudBackground">Fondo HUD</sys:String>
     <sys:String x:Key="Lbl_HudOpacity">Opacidad HUD</sys:String>
+    <sys:String x:Key="Lbl_HudAlignment">Alineación HUD</sys:String>
+    <sys:String x:Key="HudAlignment_Left">Izquierda</sys:String>
+    <sys:String x:Key="HudAlignment_Center">Centro</sys:String>
+    <sys:String x:Key="HudAlignment_Right">Derecha</sys:String>
+    <sys:String x:Key="HudStyle_Classic">Clásica</sys:String>
+    <sys:String x:Key="HudStyle_Minimal">Minimal</sys:String>
+    <sys:String x:Key="HudStyle_Neon">Neón</sys:String>
+    <sys:String x:Key="HudStyle_Pill">Píldora</sys:String>
 
     <!-- Captura -->
     <sys:String x:Key="Sec_Capture">CAPTURA / OBS</sys:String>
@@ -126,7 +167,18 @@
     <sys:String x:Key="Lbl_PositionX">Posición X</sys:String>
     <sys:String x:Key="Lbl_PositionY">Posición Y</sys:String>
     <sys:String x:Key="Lbl_KeyRadius">Radio de esquina de esta tecla</sys:String>
+    <sys:String x:Key="Lbl_BorderThickness">Tamaño del marco</sys:String>
+    <sys:String x:Key="Lbl_BorderColor">Color del marco (#AARRGGBB)</sys:String>
+    <sys:String x:Key="Lbl_BorderAnimation">Animación del marco</sys:String>
+    <sys:String x:Key="BorderAnim_Auto">Auto (sigue a la tecla)</sys:String>
+    <sys:String x:Key="BorderAnim_Pulse">Pulso (late al pulsar y mantener)</sys:String>
+    <sys:String x:Key="BorderAnim_Breathing">Respiración (brillo suave en reposo)</sys:String>
+    <sys:String x:Key="BorderAnim_Rainbow">Arcoíris (recorre los colores)</sys:String>
+    <sys:String x:Key="BorderAnim_Flash">Destello blanco al pulsar</sys:String>
+    <sys:String x:Key="Btn_Auto">Auto</sys:String>
+    <sys:String x:Key="Tip_BorderColorAuto">Volver al color automático (derivado del color de la tecla)</sys:String>
     <sys:String x:Key="Btn_ApplyColorAll">Aplicar color a todas</sys:String>
+    <sys:String x:Key="Btn_ApplyBorderAll">Aplicar marco a todas…</sys:String>
     <sys:String x:Key="Btn_ResetCounters">Reiniciar contadores</sys:String>
     <sys:String x:Key="Hint_DragKeys">También puedes arrastrar las teclas directamente sobre el overlay con «Modo edición» activo.</sys:String>
     <sys:String x:Key="Btn_AddKeyCapture">Añadir tecla (pulsa una)</sys:String>
@@ -149,6 +201,71 @@
     <sys:String x:Key="Btn_SaveProfile">Guardar perfil</sys:String>
     <sys:String x:Key="Btn_Close">Cerrar</sys:String>
 
+    <!-- Selector de color -->
+    <sys:String x:Key="Picker_Title">Elegir color</sys:String>
+    <sys:String x:Key="Picker_Brightness">Brillo</sys:String>
+    <sys:String x:Key="Picker_Opacity">Opacidad</sys:String>
+    <sys:String x:Key="Picker_Preview">Vista previa</sys:String>
+    <sys:String x:Key="Picker_Hex">Color (#AARRGGBB)</sys:String>
+    <sys:String x:Key="Tip_PickColor">Elegir color con la rueda…</sys:String>
+    <sys:String x:Key="Btn_Accept">Aceptar</sys:String>
+    <sys:String x:Key="Btn_Cancel">Cancelar</sys:String>
+
+    <!-- HUD de combo (FNF) -->
+    <sys:String x:Key="Sec_Combo">COMBO (FNF)</sys:String>
+    <sys:String x:Key="Chk_ComboHud">Activar HUD de combo</sys:String>
+    <sys:String x:Key="Lbl_ComboSize">Tamaño</sys:String>
+    <sys:String x:Key="Lbl_ComboOpacity">Opacidad</sys:String>
+    <sys:String x:Key="Lbl_ComboColor">Color</sys:String>
+    <sys:String x:Key="Lbl_ComboBridgeFile">Archivo del puente</sys:String>
+    <sys:String x:Key="Lbl_ComboAnim">Animación</sys:String>
+    <sys:String x:Key="Lbl_ComboIntensity">Intensidad</sys:String>
+    <sys:String x:Key="Lbl_ComboPartNumber">Número del combo</sys:String>
+    <sys:String x:Key="Lbl_ComboPartStats">Estadísticas (MÁX / FALLOS / PREC.)</sys:String>
+    <sys:String x:Key="Lbl_ComboPartMiss">Aviso MISS</sys:String>
+    <sys:String x:Key="ComboAnim_None">Sin animación</sys:String>
+    <sys:String x:Key="ComboAnim_Pulse">Pulso</sys:String>
+    <sys:String x:Key="ComboAnim_Pop">Rebote</sys:String>
+    <sys:String x:Key="ComboAnim_Bounce">Salto</sys:String>
+    <sys:String x:Key="ComboAnim_Slide">Deslizar</sys:String>
+    <sys:String x:Key="ComboAnim_Flip">Giro</sys:String>
+    <sys:String x:Key="ComboAnim_Burn">Fuego</sys:String>
+    <sys:String x:Key="Btn_ComboDetect">Detectar juego…</sys:String>
+    <sys:String x:Key="Btn_ComboBrowse">Examinar…</sys:String>
+    <sys:String x:Key="Btn_ComboResetPath">Restablecer</sys:String>
+    <sys:String x:Key="Btn_ComboRepair">Reparar instalación</sys:String>
+    <sys:String x:Key="Tip_ComboRepair">Vuelve a escribir en el juego lo que falte o se haya perdido al actualizar el mod.</sys:String>
+    <sys:String x:Key="Hint_Combo">El HUD se enciende solo mientras escriba el juego. Se coloca arrastrándolo en modo edición.</sys:String>
+    <sys:String x:Key="Combo_StateOff">HUD desactivado</sys:String>
+    <sys:String x:Key="Combo_StateWaiting">Esperando datos del juego (¿está abierto el mod?)</sys:String>
+    <sys:String x:Key="Combo_StateActive">Conectado · {0} · combo {1} · fallos {2}</sys:String>
+    <sys:String x:Key="Combo_StateIdle">Sin datos todavía</sys:String>
+    <sys:String x:Key="Combo_Installed">Instalado en:&#10;{0}</sys:String>
+    <sys:String x:Key="Combo_PathApplied">Archivo del puente:&#10;{0}</sys:String>
+    <sys:String x:Key="Combo_InvalidPath">Esa ruta no es válida. Se usará la de por defecto.</sys:String>
+    <sys:String x:Key="Combo_ResetPath">Archivo del puente restablecido.</sys:String>
+    <sys:String x:Key="Combo_Repaired">Instalación reparada. Se escribió:&#10;{0}</sys:String>
+    <sys:String x:Key="Combo_RepairComplete">La instalación ya estaba completa; no se cambió nada.</sys:String>
+    <sys:String x:Key="Combo_RepairNoGame">Todavía no hay ningún juego instalado. Usa «Detectar juego…» primero.</sys:String>
+
+    <!-- Selector de juego (puente de combo) -->
+    <sys:String x:Key="GamePicker_Title">Detectar juego</sys:String>
+    <sys:String x:Key="GamePicker_Intro">Elige el juego abierto para instalar el adaptador del HUD de combo. Solo se escribe dentro de su propia carpeta.</sys:String>
+    <sys:String x:Key="GamePicker_Refresh">Actualizar</sys:String>
+    <sys:String x:Key="GamePicker_Browse">Examinar .exe…</sys:String>
+    <sys:String x:Key="GamePicker_FilterExe">Ejecutables (*.exe)|*.exe|Todos los archivos|*.*</sys:String>
+    <sys:String x:Key="GamePicker_ColProcess">Proceso</sys:String>
+    <sys:String x:Key="GamePicker_ColEngine">Motor</sys:String>
+    <sys:String x:Key="GamePicker_ColTitle">Ventana</sys:String>
+    <sys:String x:Key="GamePicker_EngineUnknown">Desconocido</sys:String>
+    <sys:String x:Key="GamePicker_NotRunning">Elegido a mano (no está abierto)</sys:String>
+    <sys:String x:Key="GamePicker_NoSelection">Selecciona un juego de la lista.</sys:String>
+    <sys:String x:Key="GamePicker_Selection">Juego: {0}&#10;Motor: {1}&#10;Carpeta: {2}&#10;&#10;Se escribirán estos archivos:</sys:String>
+    <sys:String x:Key="GamePicker_DirUnknown">sin carpeta accesible</sys:String>
+    <sys:String x:Key="GamePicker_CannotInstall">No se puede instalar: no se identificó el motor o la carpeta del juego.</sys:String>
+    <sys:String x:Key="GamePicker_Install">Instalar</sys:String>
+    <sys:String x:Key="GamePicker_InstallFailed">No se pudo instalar:&#10;{0}</sys:String>
+
     <!-- Textos calculados del panel -->
     <sys:String x:Key="Label_CanvasInfo">Contenido: {0} × {1} px (sin margen de ventana). Canvas actual: {2} × {3} px.</sys:String>
     <sys:String x:Key="Label_NoKeys">El perfil no tiene teclas.</sys:String>
@@ -167,6 +284,7 @@
 
     <!-- Menú contextual -->
     <sys:String x:Key="Menu_Visual">Configuración visual…</sys:String>
+    <sys:String x:Key="Menu_Combo">Combo (FNF)…</sys:String>
     <sys:String x:Key="Menu_Size">Tamaño de ventana…</sys:String>
     <sys:String x:Key="Menu_Keys">Configuración de teclas…</sys:String>
     <sys:String x:Key="Menu_GameMode">Modo de juego</sys:String>
@@ -187,6 +305,9 @@
     <sys:String x:Key="Hud_Total">TOTAL</sys:String>
     <sys:String x:Key="Hud_Kps">KPS</sys:String>
     <sys:String x:Key="Hud_Peak">PEAK</sys:String>
+    <sys:String x:Key="Combo_Max">MÁX</sys:String>
+    <sys:String x:Key="Combo_Misses">FALLOS</sys:String>
+    <sys:String x:Key="Combo_Accuracy">PREC.</sys:String>
     <sys:String x:Key="Mode_Game">Modo juego</sys:String>
     <sys:String x:Key="Mode_Edit">Modo edición</sys:String>
     <sys:String x:Key="Edit_Banner">MODO EDICIÓN — arrastra las teclas · clic derecho para el menú</sys:String>
@@ -216,6 +337,7 @@
     <sys:String x:Key="Msg_SaveOk">Perfil guardado en:&#10;{0}</sys:String>
     <sys:String x:Key="Msg_SaveFailed">No se pudo guardar el perfil:&#10;{0}</sys:String>
     <sys:String x:Key="Msg_InvalidColor">Color inválido. Usa #RRGGBB o #AARRGGBB.</sys:String>
+    <sys:String x:Key="Msg_ApplyBorderAll">¿Copiar el marco de la tecla {0} ({1} px, {2}, {3}) a las otras {4} teclas?</sys:String>
     <sys:String x:Key="Msg_HookFailed">No se pudo instalar el hook global de entrada.&#10;&#10;{0}</sys:String>
     <sys:String x:Key="Msg_Unexpected">Error inesperado:&#10;{0}&#10;&#10;Detalles técnicos en:&#10;{1}</sys:String>
 

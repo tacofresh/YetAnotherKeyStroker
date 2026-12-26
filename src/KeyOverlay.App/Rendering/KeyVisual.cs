@@ -229,6 +229,9 @@ internal sealed class KeyVisual : Grid
         _label.Text = Binding.DisplayLabel;
         _label.Visibility = settings.ShowLabels ? Visibility.Visible : Visibility.Collapsed;
         _label.FontSize = Math.Max(6, settings.LabelFontSize * _layoutScale);
+        _label.FontFamily = FontChoice.Resolve(settings.LabelFontFamily, _label.FontFamily);
+        _label.FontWeight = settings.LabelFontBold ? FontWeights.Bold : FontWeights.SemiBold;
+        _label.FontStyle = settings.LabelFontItalic ? FontStyles.Italic : FontStyles.Normal;
 
         _labelBrush.Color = ColorInterop.ToColor(
             Rgba.Parse(settings.LabelColor, new Rgba(1f, 1f, 1f, 0.87f)));
@@ -239,6 +242,8 @@ internal sealed class KeyVisual : Grid
         _kps.Visibility = settings.ShowKps ? Visibility.Visible : Visibility.Collapsed;
         _counter.FontSize = Math.Max(5, settings.FooterFontSize * _layoutScale);
         _kps.FontSize = Math.Max(5, settings.FooterFontSize * _layoutScale);
+        _counter.FontFamily = FontChoice.Resolve(settings.FooterFontFamily, _counter.FontFamily);
+        _kps.FontFamily = _counter.FontFamily;
         _kps.Margin = new Thickness(6 * _layoutScale, 0, 0, 0);
 
         var baseColor = Rgba.Parse(Binding.Color, new Rgba(0.33f, 0.85f, 1f, 1f));

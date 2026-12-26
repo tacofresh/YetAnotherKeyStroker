@@ -1,4 +1,6 @@
 using System.Text.Json;
+using KeyOverlay.Core.Animation;
+using KeyOverlay.Core.Bridge;
 using KeyOverlay.Core.Models;
 
 namespace KeyOverlay.Core.Storage;
@@ -50,7 +52,15 @@ public sealed class ProfileStore
         {
             var json = File.ReadAllText(path);
             var profile = JsonSerializer.Deserialize<OverlayProfile>(json, Options);
-            return profile is null ? null : Normalize(profile, name);
+            if (profile is null) return null;
+
+            // Los perfiles anteriores al HUD por partes no traen las claves: se
+            // migran heredando el color único que tenía el widget.
+            bool hasComboParts = json.Contains("\"Number\"", StringComparison.Ordinal)
+                || json.Contains("\"Stats\"", StringComparison.Ordinal)
+                || json.Contains("\"Miss\"", StringComparison.Ordinal);
+
+            return Normalize(profile, name, hasComboParts);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -78,7 +88,19 @@ public sealed class ProfileStore
         {
             if (!File.Exists(SettingsPath)) return new AppSettings();
             var json = File.ReadAllText(SettingsPath);
-            return JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
+            var settings = JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
+            if (settings.ComboBridgePath is not null)
+            {
+                settings.ComboBridgePath = settings.ComboBridgePath.Trim();
+                if (settings.ComboBridgePath.Length == 0) settings.ComboBridgePath = null;
+            }
+            if (settings.ComboGamePath is not null)
+            {
+                settings.ComboGamePath = settings.ComboGamePath.Trim();
+                if (settings.ComboGamePath.Length == 0) settings.ComboGamePath = null;
+            }
+            if (string.IsNullOrWhiteSpace(settings.ComboGameEngine)) settings.ComboGameEngine = null;
+            return settings;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -117,7 +139,7 @@ public sealed class ProfileStore
         return settings.ActiveProfile!;
     }
 
-    private static OverlayProfile Normalize(OverlayProfile profile, string fallbackName)
+    private static OverlayProfile Normalize(OverlayProfile profile, string fallbackName, bool hasComboParts = true)
     {
         if (string.IsNullOrWhiteSpace(profile.Name)) profile.Name = fallbackName;
 
@@ -136,9 +158,104 @@ public sealed class ProfileStore
             if (key.Width <= 0) key.Width = 64;
             if (key.Height <= 0) key.Height = 64;
             if (key.CornerRadius < 0) key.CornerRadius = 0;
+
+            // Marco: color vacío o ilegible = automático; grosor saneado al rango del panel.
+            if (!Rgba.TryParse(key.BorderColor, out _)) key.BorderColor = "";
+            if (!double.IsFinite(key.BorderThickness)) key.BorderThickness = 1.5;
+            key.BorderThickness = Math.Clamp(key.BorderThickness, 0, 12);
+            if (!Enum.IsDefined(key.BorderAnimation)) key.BorderAnimation = BorderAnimationMode.Auto;
         }
 
+        // Notas al pulsar: enums válidos y valores numéricos dentro del rango del panel.
+        var anim = profile.Animation;
+        if (!Enum.IsDefined(anim.NoteStyle)) anim.NoteStyle = NoteStyle.Pill;
+        if (!Enum.IsDefined(anim.NoteDirection)) anim.NoteDirection = NoteScrollDirection.Up;
+        if (!double.IsFinite(anim.NoteSpeed)) anim.NoteSpeed = 180;
+        anim.NoteSpeed = Math.Clamp(anim.NoteSpeed, 20, 900);
+        if (!double.IsFinite(anim.NoteSize)) anim.NoteSize = 14;
+        anim.NoteSize = Math.Clamp(anim.NoteSize, 4, 48);
+        if (!double.IsFinite(anim.NoteOpacity)) anim.NoteOpacity = 0.95;
+        anim.NoteOpacity = Math.Clamp(anim.NoteOpacity, 0.05, 1);
+        if (!double.IsFinite(anim.NoteBandHeight) || anim.NoteBandHeight <= 0)
+            anim.NoteBandHeight = 0;
+        else
+            anim.NoteBandHeight = Math.Clamp(anim.NoteBandHeight, NoteField.MinManualBand, NoteField.MaxManualBand);
+
+        // Tipografía: vacío significa «la fuente de siempre», así un perfil antiguo
+        // no cambia de aspecto. Un nombre con caracteres imposibles se descarta.
+        anim.LabelFontFamily = SanitizeFontName(anim.LabelFontFamily);
+        anim.FooterFontFamily = SanitizeFontName(anim.FooterFontFamily);
+        anim.HudFontFamily = SanitizeFontName(anim.HudFontFamily);
+
+        // Aspecto de la barra de métricas: un valor desconocido vuelve a la caja clásica.
+        if (!Enum.IsDefined(anim.HudStyle)) anim.HudStyle = HudStyle.Classic;
+
+        // Posición del grupo de métricas: lo desconocido vuelve a la izquierda.
+        if (!Enum.IsDefined(anim.HudAlignment)) anim.HudAlignment = HudAlignment.Left;
+
+        // HUD de combo: admite perfiles antiguos (sin sección) y repara valores raros.
+        anim.ComboHud ??= new ComboHudSettings();
+        var combo = anim.ComboHud;
+        if (!Rgba.TryParse(combo.Color, out _)) combo.Color = ComboHudSettings.DefaultColor;
+        if (!double.IsFinite(combo.X)) combo.X = 0;
+        combo.X = Math.Clamp(combo.X, 0, ComboHudSettings.MaxCoordinate);
+        if (!double.IsFinite(combo.Y)) combo.Y = 0;
+        combo.Y = Math.Clamp(combo.Y, 0, ComboHudSettings.MaxCoordinate);
+        if (!double.IsFinite(combo.Size)) combo.Size = ComboHudSettings.DefaultSize;
+        combo.Size = Math.Clamp(combo.Size, ComboHudSettings.MinSize, ComboHudSettings.MaxSize);
+        if (!double.IsFinite(combo.Opacity)) combo.Opacity = ComboHudSettings.DefaultOpacity;
+        combo.Opacity = Math.Clamp(combo.Opacity, ComboHudSettings.MinOpacity, ComboHudSettings.MaxOpacity);
+        if (combo.FontFamily is null || combo.FontFamily.Contains('\0')) combo.FontFamily = "";
+        combo.FontFamily = SanitizeFontName(combo.FontFamily);
+
+        // Perfiles anteriores al HUD por partes: el color único pasa al número y las
+        // estadísticas, y el MISS mantiene el rojo salvo que el usuario lo cambiara.
+        if (!hasComboParts)
+        {
+            bool defaultColor = string.Equals(combo.Color, ComboHudSettings.DefaultColor,
+                StringComparison.OrdinalIgnoreCase);
+
+            combo.Number = new ComboPartSettings { Color = combo.Color };
+            combo.Stats = new ComboPartSettings { Color = combo.Color };
+            combo.Miss = new ComboPartSettings { Color = defaultColor ? "#FFFF4D5E" : combo.Color };
+        }
+
+        NormalizeComboPart(combo.Number, "#FFFF0000", inheritFallback: true);
+        NormalizeComboPart(combo.Stats, "#FFFF0000", inheritFallback: true);
+        NormalizeComboPart(combo.Miss, "#FFFF4D5E", inheritFallback: false);
+
         return profile;
+    }
+
+    /// <summary>
+    /// Un nombre de fuente válido es texto corto y sin caracteres de control.
+    /// Cualquier otra cosa cae en «Predeterminada» (vacío) en vez de romper el dibujado.
+    /// </summary>
+    private static string SanitizeFontName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "";
+
+        string trimmed = name.Trim();
+        if (trimmed.Length > 128) return "";
+        foreach (char c in trimmed)
+            if (char.IsControl(c)) return "";
+
+        return trimmed;
+    }
+
+    /// <summary>Sanea estilo, intensidad y color de una parte del HUD de combo.</summary>
+    private static void NormalizeComboPart(ComboPartSettings? part, string fallbackColor, bool inheritFallback)
+    {
+        if (part is null) return;
+
+        if (!Enum.IsDefined(part.Style)) part.Style = ComboAnimationStyle.Pulse;
+        if (!double.IsFinite(part.Intensity)) part.Intensity = ComboPartSettings.DefaultIntensity;
+        part.Intensity = Math.Clamp(part.Intensity, ComboPartSettings.MinIntensity, ComboPartSettings.MaxIntensity);
+
+        // Color ilegible: se descarta. Vacío se conserva como «heredar» salvo en el
+        // MISS, que siempre necesita un color visible.
+        if (!string.IsNullOrWhiteSpace(part.Color) && !Rgba.TryParse(part.Color, out _))
+            part.Color = inheritFallback ? null : fallbackColor;
     }
 
     private static void WriteAtomic(string path, string contents)

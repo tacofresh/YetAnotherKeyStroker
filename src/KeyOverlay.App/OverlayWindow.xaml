@@ -26,6 +26,7 @@
                          Padding="2"
                          Opened="OverlayMenu_Opened">
                 <MenuItem Header="{DynamicResource Menu_Visual}" Click="Menu_Visual_Click"/>
+                <MenuItem Header="{DynamicResource Menu_Combo}" Click="Menu_Combo_Click"/>
                 <MenuItem Header="{DynamicResource Menu_Size}" Click="Menu_Size_Click"/>
                 <MenuItem Header="{DynamicResource Menu_Keys}" Click="Menu_Keys_Click"/>
                 <Separator/>
@@ -71,13 +72,12 @@
                 CornerRadius="8"
                 Padding="10,6"
                 Margin="0,0,0,8">
+            <!-- Una sola celda: las métricas se alinean a izquierda, centro o
+                 derecha, y el nombre del perfil siempre queda a la derecha
+                 (con margen para no pisarse cuando las métricas van a la derecha). -->
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="MetricsGroup" Orientation="Horizontal" VerticalAlignment="Center"
+                            HorizontalAlignment="Left">
                     <StackPanel x:Name="TotalGroup" Orientation="Horizontal">
                         <TextBlock Text="{DynamicResource Hud_Total}" FontSize="9" Foreground="#8FFFFFFF"
                                    FontFamily="Segoe UI" VerticalAlignment="Bottom" Margin="0,0,4,1"/>
@@ -98,7 +98,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <StackPanel x:Name="InfoGroup" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <TextBlock x:Name="FileLabel" Text="" FontSize="10" FontWeight="SemiBold"
                                Foreground="#B3FFFFFF" HorizontalAlignment="Right" FontFamily="Segoe UI"/>
                     <TextBlock x:Name="ModeText" Text="{DynamicResource Mode_Game}" FontSize="9"
@@ -110,6 +110,79 @@
         <!-- Teclas: posicionadas de forma absoluta, sin layout automático por frame. -->
         <Canvas x:Name="KeysCanvas" Grid.Row="1" ClipToBounds="False"
                 HorizontalAlignment="Left" VerticalAlignment="Top"/>
+
+        <!-- Notas al pulsar: capa transparente sobre todo el overlay (incluida la
+             franja reservada) que no recibe clics ni estorba el arrastre. -->
+        <Canvas x:Name="NotesCanvas" Grid.RowSpan="2"
+                IsHitTestVisible="False" ClipToBounds="False"/>
+
+        <!-- HUD de combo FNF: widget flotante sobre el overlay. Solo recibe clics
+             en modo edición para poder arrastrarlo; en juego no estorba al menú. -->
+        <Canvas x:Name="ComboCanvas" Grid.RowSpan="2" ClipToBounds="False">
+            <StackPanel x:Name="ComboWidget"
+                        Orientation="Vertical"
+                        HorizontalAlignment="Left"
+                        Background="Transparent"
+                        Opacity="0"
+                        IsHitTestVisible="False"
+                        MouseLeftButtonDown="ComboWidget_MouseLeftButtonDown"
+                        MouseMove="ComboWidget_MouseMove"
+                        MouseLeftButtonUp="ComboWidget_MouseLeftButtonUp">
+                <StackPanel.RenderTransform>
+                    <TranslateTransform x:Name="ComboShake"/>
+                </StackPanel.RenderTransform>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="ComboValueText" Text="0"
+                               FontFamily="Consolas" FontWeight="Bold" FontSize="56"
+                               Foreground="White" RenderTransformOrigin="0.5,0.5">
+                        <TextBlock.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="ComboNumberScale"/>
+                                <TranslateTransform x:Name="ComboNumberSlide"/>
+                            </TransformGroup>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock x:Name="ComboMissText" Text="MISS"
+                               FontFamily="Segoe UI" FontWeight="Bold" FontSize="24"
+                               Foreground="#FFFF4D5E" VerticalAlignment="Center"
+                               Margin="8,0,0,0" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                        <TextBlock.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="ComboMissScale"/>
+                                <TranslateTransform x:Name="ComboMissSlide"/>
+                            </TransformGroup>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </StackPanel>
+                <StackPanel x:Name="ComboStatsPanel" Orientation="Horizontal" Margin="0,-2,0,0"
+                            RenderTransformOrigin="0.5,0.5">
+                    <StackPanel.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="ComboStatsScale"/>
+                            <TranslateTransform x:Name="ComboStatsSlide"/>
+                        </TransformGroup>
+                    </StackPanel.RenderTransform>
+                    <TextBlock x:Name="ComboMaxLabel" Text="{DynamicResource Combo_Max}"
+                               FontFamily="Segoe UI" FontSize="10" Foreground="#B3FFFFFF"
+                               VerticalAlignment="Bottom" Margin="0,0,4,1"/>
+                    <TextBlock x:Name="ComboMaxText" Text="0"
+                               FontFamily="Consolas" FontWeight="Bold" FontSize="15"
+                               Foreground="White" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="ComboMissLabel" Text="{DynamicResource Combo_Misses}"
+                               FontFamily="Segoe UI" FontSize="10" Foreground="#B3FFFFFF"
+                               VerticalAlignment="Bottom" Margin="0,0,4,1"/>
+                    <TextBlock x:Name="ComboMissCountText" Text="0"
+                               FontFamily="Consolas" FontWeight="Bold" FontSize="15"
+                               Foreground="White" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="ComboAccLabel" Text="{DynamicResource Combo_Accuracy}"
+                               FontFamily="Segoe UI" FontSize="10" Foreground="#B3FFFFFF"
+                               VerticalAlignment="Bottom" Margin="0,0,4,1"/>
+                    <TextBlock x:Name="ComboAccText" Text="0.0%"
+                               FontFamily="Consolas" FontWeight="Bold" FontSize="15"
+                               Foreground="White"/>
+                </StackPanel>
+            </StackPanel>
+        </Canvas>
 
         <!-- Guía visual del modo edición. No recibe hit-tests para no estorbar el arrastre. -->
         <Border x:Name="EditOverlay" Grid.RowSpan="2"

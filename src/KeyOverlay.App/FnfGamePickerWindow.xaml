@@ -1,0 +1,68 @@
+<Window x:Class="KeyOverlay.App.FnfGamePickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource GamePicker_Title}"
+        Width="640" Height="520"
+        MinWidth="520" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="#FF12161D"
+        ShowInTaskbar="False"
+        FontFamily="Segoe UI">
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBlock Text="{DynamicResource GamePicker_Intro}" VerticalAlignment="Center"
+                       FontSize="11" Foreground="#BFFFFFFF" TextWrapping="Wrap" Width="380"/>
+            <Button x:Name="RefreshButton" Content="{DynamicResource GamePicker_Refresh}"
+                    Click="RefreshButton_Click" Margin="12,0,0,0" VerticalAlignment="Top"/>
+            <Button x:Name="BrowseButton" Content="{DynamicResource GamePicker_Browse}"
+                    Click="BrowseButton_Click" Margin="6,0,0,0" VerticalAlignment="Top"/>
+        </StackPanel>
+
+        <ListView x:Name="GameList" Grid.Row="1"
+                  SelectionChanged="GameList_SelectionChanged"
+                  Background="#FF161B23" BorderBrush="#FF2E3644" BorderThickness="1"
+                  Foreground="#FFEAEFF7">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="{DynamicResource GamePicker_ColProcess}" Width="200"
+                                    DisplayMemberBinding="{Binding ProcessName}"/>
+                    <GridViewColumn Header="{DynamicResource GamePicker_ColEngine}" Width="140"
+                                    DisplayMemberBinding="{Binding EngineLabel}"/>
+                    <GridViewColumn Header="{DynamicResource GamePicker_ColTitle}" Width="240"
+                                    DisplayMemberBinding="{Binding WindowTitle}"/>
+                </GridView>
+            </ListView.View>
+        </ListView>
+
+        <Border Grid.Row="2" Background="#FF161B23" BorderBrush="#FF2E3644" BorderThickness="1"
+                CornerRadius="3" Padding="8" Margin="0,10,0,0">
+            <StackPanel>
+                <TextBlock x:Name="SelectionLabel" Text="{DynamicResource GamePicker_NoSelection}"
+                           FontSize="11" Foreground="#FFEAEFF7" TextWrapping="Wrap"/>
+                <ItemsControl x:Name="FileList" Margin="0,4,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" FontSize="10" Foreground="#8FFFFFFF"
+                                       TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="{DynamicResource Btn_Cancel}" IsCancel="True" Click="Cancel_Click"/>
+            <Button x:Name="InstallButton" Content="{DynamicResource GamePicker_Install}"
+                    IsDefault="True" FontWeight="SemiBold" Click="Install_Click"
+                    IsEnabled="False" Margin="6,0,0,0"/>
+        </StackPanel>
+    </Grid>
+</Window>

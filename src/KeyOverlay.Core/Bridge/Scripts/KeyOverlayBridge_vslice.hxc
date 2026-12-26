@@ -1,0 +1,200 @@
+// KeyOverlay · Puente de combo para FNF V-Slice (Polymod, .hxc)
+// --------------------------------------------------------------
+// Módulo global: se ejecuta con cualquier canción y escribe un JSON con
+// combo, máximo, fallos, puntuación y precisión que YetAnotherKeyStroker lee
+// de fondo.
+//
+// Instalación:
+//   1. Guarda este archivo como  mods/TU-MOD/scripts/KeyOverlayBridge.hxc
+//   2. Activa «HUD de combo» en la app y deja la app abierta.
+//   3. V-Slice solo permite escribir dentro de la carpeta del juego
+//      (FileUtilSandboxed). La ruta de abajo ya es relativa a esa carpeta.
+//      Si quieres otro sitio, usa una ruta relativa, por ejemplo
+//      'mods/TU-MOD/keyoverlay-bridge.json'.
+//
+// El módulo no altera la partida: solo observa eventos y escribe el archivo.
+
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.Highscore;
+import funkin.util.FileUtil;
+import funkin.util.FileUtilSandboxed;
+import funkin.modding.events.ScriptEvent;
+import funkin.modding.events.ScriptEvent.NoteScriptEvent;
+import funkin.modding.events.ScriptEvent.HitNoteScriptEvent;
+import funkin.modding.events.ScriptEvent.GhostMissNoteScriptEvent;
+import funkin.modding.events.ScriptEvent.HoldNoteScriptEvent;
+import funkin.modding.events.ScriptEvent.UpdateScriptEvent;
+import funkin.modding.events.ScriptEventType;
+
+class KeyOverlayBridge extends Module
+{
+  // Ruta relativa a la carpeta del juego (sandbox de V-Slice).
+  static inline var BRIDGE_PATH:String = '__KEYOVERLAY_BRIDGE_PATH__';
+
+  var seq:Int = 0;
+  var sessionId:String = '';
+  var lastWriteTime:Float = -1;
+  var maxCombo:Int = 0;
+  var ghostTaps:Int = 0;
+  var sustainDrops:Int = 0;
+  var songName:String = '';
+
+  public function new()
+  {
+    super('KeyOverlayBridge', 1);
+    newSession();
+  }
+
+  function newSession():Void
+  {
+    sessionId = Std.string(Math.round(Date.now().getTime() / 1000)) + '-' + Std.string(Std.random(9000) + 1000);
+    seq = 0;
+    maxCombo = 0;
+    ghostTaps = 0;
+    sustainDrops = 0;
+    lastWriteTime = -1;
+  }
+
+  function jsonEscape(value:Dynamic):String
+  {
+    var text:String = value == null ? '' : Std.string(value);
+    text = text.split('\\').join('\\\\');
+    text = text.split('"').join('\\"');
+    text = text.split('\n').join('\\n');
+    text = text.split('\r').join('\\r');
+    text = text.split('\t').join('\\t');
+    return text;
+  }
+
+  function readSongName():String
+  {
+    var state = PlayState.instance;
+    if (state == null) return songName;
+
+    var song = state.currentSong;
+    if (song == null) return songName;
+
+    var title:String = song.songName;
+    songName = title == null ? '' : title;
+    return songName;
+  }
+
+  /** Precisión 0..100 a partir de los contadores de juicios de la canción. */
+  function calculateAccuracy(tallies:Dynamic):Float
+  {
+    var sick:Int = tallies.sick;
+    var good:Int = tallies.good;
+    var bad:Int = tallies.bad;
+    var shit:Int = tallies.shit;
+    var missed:Int = tallies.missed;
+    var total:Int = sick + good + bad + shit + missed;
+
+    if (total <= 0) return 0.0;
+
+    // Pesos aproximados del sistema de puntuación de V-Slice.
+    var weighted:Float = sick * 1.0 + good * 0.75 + bad * 0.45 + shit * 0.25;
+    return (weighted / total) * 100.0;
+  }
+
+  function writeSnapshot(force:Bool):Void
+  {
+    var now:Float = Date.now().getTime() / 1000.0;
+    if (!force && lastWriteTime >= 0 && (now - lastWriteTime) < 0.25) return;
+
+    var state = PlayState.instance;
+    if (state == null) return;
+
+    var tallies = Highscore.tallies;
+    var combo:Int = tallies.combo;
+    var misses:Int = tallies.missed;
+    var score:Int = Std.int(state.songScore);
+    var hits:Int = tallies.totalNotesHit;
+
+    if (combo > maxCombo) maxCombo = combo;
+    if (songName == '') readSongName();
+
+    lastWriteTime = now;
+    seq += 1;
+
+    var text:String = '{"engine":"vslice"'
+      + ',"session":"' + jsonEscape(sessionId) + '"'
+      + ',"song":"' + jsonEscape(songName) + '"'
+      + ',"seq":' + Std.string(seq)
+      + ',"combo":' + Std.string(combo)
+      + ',"maxCombo":' + Std.string(maxCombo)
+      + ',"misses":' + Std.string(misses)
+      + ',"score":' + Std.string(score)
+      + ',"accuracy":' + Std.string(Math.round(calculateAccuracy(tallies) * 1000) / 1000)
+      + ',"hits":' + Std.string(hits)
+      + ',"ghostTaps":' + Std.string(ghostTaps)
+      + ',"sustainDrops":' + Std.string(sustainDrops)
+      + ',"updatedAt":"' + jsonEscape(Date.now().toString()) + '"'
+      + '}';
+
+    try
+    {
+      // Force para sobrescribir el archivo de la escritura anterior.
+      FileUtilSandboxed.writeStringToPath(BRIDGE_PATH, text, FileWriteMode.Force);
+    }
+    catch (error:Dynamic)
+    {
+      trace('KeyOverlayBridge: no se pudo escribir ' + BRIDGE_PATH + ' -> ' + Std.string(error));
+    }
+  }
+
+  // ------------------------------------------------------------ eventos
+
+  override public function onSongStart(event:ScriptEvent):Void
+  {
+    newSession();
+    songName = '';
+    readSongName();
+    writeSnapshot(true);
+  }
+
+  override public function onNoteHit(event:HitNoteScriptEvent):Void
+  {
+    // Solo notas del jugador: las del oponente no afectan al HUD.
+    if (event == null || event.note == null) return;
+
+    // Las notas sostenidas ya contaron al pulsar la cabeza del hold; no se
+    // vuelven a contar aquí para no inflar el combo.
+    if (event.note.noteData != null && event.note.noteData.length > 0 && event.note.hasBeenHit) return;
+
+    writeSnapshot(true);
+  }
+
+  override public function onNoteMiss(event:NoteScriptEvent):Void
+  {
+    writeSnapshot(true);
+  }
+
+  override public function onNoteGhostMiss(event:GhostMissNoteScriptEvent):Void
+  {
+    ghostTaps += 1;
+    writeSnapshot(true);
+  }
+
+  override public function onNoteHoldDrop(event:HoldNoteScriptEvent):Void
+  {
+    sustainDrops += 1;
+    writeSnapshot(true);
+  }
+
+  override public function onUpdate(event:UpdateScriptEvent):Void
+  {
+    writeSnapshot(false);
+  }
+
+  override public function onSongRetry(event:ScriptEvent):Void
+  {
+    newSession();
+    writeSnapshot(true);
+  }
+
+  override public function onSongEnd(event:ScriptEvent):Void
+  {
+    writeSnapshot(true);
+  }
+}

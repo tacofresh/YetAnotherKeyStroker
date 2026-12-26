@@ -3,7 +3,79 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
-## [1.0.2] — 2026-12-24
+## [2.0.0] - 2026-12-26
+
+Actualización mayor: el perfil deja de ser solo «teclas + estilo» y pasa a describir
+también tipografía, marcos por tecla, notas de impacto y un puente con juegos de ritmo.
+Todo lo nuevo es optativo: un perfil antiguo se carga sin tocar su aspecto y se migra
+solo al guardarlo.
+
+### Añadido
+
+#### Apariencia
+
+- **Selector de color HSV**: cualquier color del overlay (fondo, etiqueta, pie, barra
+  de métricas, marcos y HUD de combo) se elige en un disco de color con brillo,
+  opacidad y campo hexadecimal. Sustituye al diálogo de color de Windows para que el
+  resultado sea el mismo en cualquier PC.
+- **Marco por tecla**: color, grosor de 0 a 12 px y cinco animaciones propias
+  (`Automática`, `Pulso`, `Respiración`, `Arcoíris` y `Destello`), independientes
+  del motor de animación elegido. El botón **Aplicar marco a todas** copia el del
+  teclado al resto.
+- **Modo edición** (`Ctrl+Alt+E`): dibuja un marco blanco de 1 px alrededor de cada
+  tecla para colocarlas con precisión sin ensuciar la captura.
+- **Visualizador de notas**: al pulsar una tecla sale una nota que viaja por la
+  franja del overlay. Cinco estilos (`Píldora`, `Cometa`, `Rombo`, `Anillo`,
+  `Nota musical`), velocidad, tamaño, opacidad y dirección (arriba/abajo). Las notas
+  largas arrastran una estela mientras la tecla está pulsada y la franja puede tener
+  altura automática o fija entre 96 y 600 px. Viene desactivado para no alterar los
+  perfiles existentes.
+- **Tipografía configurable en cuatro grupos**: etiqueta de tecla, pie de tecla,
+  barra de métricas y HUD de combo. Cada grupo elige familia, negrita y cursiva en
+  desplegables que muestran **cada nombre dibujado con su propia fuente**. Vacío
+  equivale al aspecto de siempre, así que un perfil antiguo no cambia.
+- **Cuatro estilos para la barra de métricas**: `Clásica` (la caja de siempre),
+  `Minimal` (sin caja, solo números con sombra), `Neón` (borde y halo del color del
+  KPS) y `Píldora` (caja muy redondeada). Se elige en *Visual → HUD*.
+- **Alineación del HUD**: TOTAL, KPS y PEAK se pueden pegar a la izquierda, centrar o
+  llevar a la derecha de la barra. El nombre del perfil se aparta cuando hace falta
+  para que no se pisen.
+
+#### Juegos de ritmo
+
+- **Puente con Friday Night Funkin'**: el overlay lee un archivo JSON que escribe el
+  juego (`engine`, `session`, `song`, `combo`, `maxCombo`, `misses`, `score`,
+  `accuracy`, `hits`, …) y dibuja un **HUD de combo** con número, estadísticas y
+  MISS, cada parte con su propia animación (`Pulso`, `Pop`, `Rebote`, `Deslizar`,
+  `Voltear`, `Quemar`), intensidad y color. El número hereda el color de las
+  estadísticas si se deja vacío y el MISS es rojo por defecto.
+- **Instalador del puente**: el panel elige el juego, copia el script en
+  `mods/<mod>/data/scripts/KeyOverlayBridge.hx`, añade el bloque de arranque a
+  `data/global.hx` entre marcadores y guarda copias de seguridad
+  (`global.hx.keyoverlay-backup`). **Reparar instalación** vuelve a dejarlo bien
+  usando el último juego guardado, incluso con el juego cerrado.
+- Adaptadores por motor (Psych Engine, V-Slice y Codename) con su propia ruta de
+  recepción; el HUD detecta el cambio de sesión o de canción y reinicia el combo,
+  y también lo reinicia si los contadores retroceden.
+
+#### Interfaz
+
+- **Pestaña Combo** propia, entre *Visual* y *Tamaño*: el puente, el HUD del combo y
+  sus animaciones ya no alargan *Visual*. El menú contextual gana **Combo (FNF)…** y
+  `Ctrl+Alt+S` abre esta pestaña cuando el HUD está activo.
+- **Pestaña Visual compactada**: solo se ven los controles del motor seleccionado; el
+  resto de los nueve motores va en un desplegable.
+
+### Cambiado
+
+- El perfil JSON crece con las secciones nuevas. Al cargar, todo valor imposible se
+  repara (colores, opacidades, tamaños, alturas de franja, nombres de fuente con
+  caracteres no válidos y enums desconocidos) en vez de romper el dibujado.
+- Un perfil guardado en otro PC mantiene las fuentes por nombre; si esa fuente no está
+  instalada, se usa la de reserva sin avisar y sin tocar el perfil. Las fuentes no se
+  empaquetan en el ejecutable.
+- Sigue sin haber dependencias NuGet: todo es WPF y P/Invoke.
+## [1.0.2] - 2026-12-24
 
 ### Añadido
 

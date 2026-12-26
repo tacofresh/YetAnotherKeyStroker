@@ -21,6 +21,7 @@
 
     <!-- Tabs -->
     <sys:String x:Key="Tab_Visual">Visual</sys:String>
+    <sys:String x:Key="Tab_Combo">Combo</sys:String>
     <sys:String x:Key="Tab_Size">Size</sys:String>
     <sys:String x:Key="Tab_Keys">Keys</sys:String>
 
@@ -28,12 +29,14 @@
     <sys:String x:Key="Sec_Presentation">PRESENTATION</sys:String>
     <sys:String x:Key="Lbl_AnimEngine">Animation engine</sys:String>
     <sys:String x:Key="Lbl_Fps">Simulation FPS</sys:String>
-    <sys:String x:Key="Lbl_Opacity">Key body opacity</sys:String>
+    <sys:String x:Key="Sec_Pulse">FLASH / PULSE</sys:String>
+    <sys:String x:Key="Btn_OtherModes">Other engines (settings)</sys:String>
+    <sys:String x:Key="Lbl_Opacity">Body opacity</sys:String>
     <sys:String x:Key="Lbl_CornerRadius">Corner radius</sys:String>
 
     <!-- Glow -->
     <sys:String x:Key="Sec_Glow">GLOW (PULSE &amp; GLOW)</sys:String>
-    <sys:String x:Key="Lbl_Glow">Halo strength (0–2)</sys:String>
+    <sys:String x:Key="Lbl_Glow">Halo intensity</sys:String>
     <sys:String x:Key="Lbl_PulseDecay">Flash decay (s)</sys:String>
 
     <!-- Pop -->
@@ -78,6 +81,26 @@
     <sys:String x:Key="Lbl_HeartbeatPeriod">Beat period (s)</sys:String>
     <sys:String x:Key="Lbl_HeartbeatStrength">Beat strength</sys:String>
 
+    <!-- Notes on press -->
+    <sys:String x:Key="Sec_Notes">NOTES ON PRESS</sys:String>
+    <sys:String x:Key="Chk_Notes">Show notes when each key is pressed</sys:String>
+    <sys:String x:Key="Lbl_NoteStyle">Note style</sys:String>
+    <sys:String x:Key="NoteStyle_Pill">Pill</sys:String>
+    <sys:String x:Key="NoteStyle_Comet">Comet</sys:String>
+    <sys:String x:Key="NoteStyle_Diamond">Diamond</sys:String>
+    <sys:String x:Key="NoteStyle_Ring">Ring</sys:String>
+    <sys:String x:Key="NoteStyle_MusicNote">Music note (♪)</sys:String>
+    <sys:String x:Key="Lbl_NoteDirection">Direction</sys:String>
+    <sys:String x:Key="NoteDir_Up">Upwards</sys:String>
+    <sys:String x:Key="NoteDir_Down">Downwards</sys:String>
+    <sys:String x:Key="Lbl_NoteSpeed">Speed (px/s)</sys:String>
+    <sys:String x:Key="Lbl_NoteSize">Note size</sys:String>
+    <sys:String x:Key="Lbl_NoteOpacity">Note opacity</sys:String>
+    <sys:String x:Key="Lbl_NoteBandHeight">Note area height: {0} px</sys:String>
+    <sys:String x:Key="Lbl_NoteBandHeightAuto">Note area height: {0} px (auto)</sys:String>
+    <sys:String x:Key="Chk_NoteBandAuto">Auto</sys:String>
+    <sys:String x:Key="Hint_Notes">Each note leaves the edge of the key when pressed and fades out at the end of the band; the overlay reserves a transparent band above or below the keys depending on the direction, without moving the keys from their place. The area height can be set manually (96–600 px) or left on auto (speed × 0.8, between 96 and 280 px); if it does not fit on screen it is clipped. If you hold a key down: Pill and Comet stretch their trail, while Ring, Diamond and ♪ launch a continuous stream until you release it.</sys:String>
+
     <!-- Typography -->
     <sys:String x:Key="Sec_Typography">TYPOGRAPHY</sys:String>
     <sys:String x:Key="Chk_Labels">Key labels</sys:String>
@@ -85,14 +108,32 @@
     <sys:String x:Key="Chk_Kps">KPS per key</sys:String>
     <sys:String x:Key="Lbl_LabelFont">Label size</sys:String>
     <sys:String x:Key="Lbl_FooterFont">Footer size (counter/KPS)</sys:String>
+    <sys:String x:Key="Lbl_LabelFontFamily">Typeface (label)</sys:String>
+    <sys:String x:Key="Lbl_FooterFontFamily">Typeface (footer)</sys:String>
+    <sys:String x:Key="Lbl_ComboFont">Typeface (HUD)</sys:String>
+    <sys:String x:Key="Lbl_HudFontFamily">Typeface (metrics)</sys:String>
+    <sys:String x:Key="Font_Default">Default</sys:String>
+    <sys:String x:Key="Chk_Bold">Bold</sys:String>
+    <sys:String x:Key="Chk_Italic">Italic</sys:String>
+    <sys:String x:Key="Tip_FontBold">Draws these texts in bold.</sys:String>
+    <sys:String x:Key="Tip_FontItalic">Draws these texts in italic.</sys:String>
     <sys:String x:Key="Lbl_LabelColor">Label color</sys:String>
     <sys:String x:Key="Lbl_FooterColor">Footer color</sys:String>
 
     <!-- HUD -->
     <sys:String x:Key="Sec_Hud">METRICS HUD</sys:String>
     <sys:String x:Key="Chk_ShowHud">Show HUD</sys:String>
+    <sys:String x:Key="Lbl_HudStyle">HUD style</sys:String>
     <sys:String x:Key="Lbl_HudBackground">HUD background</sys:String>
     <sys:String x:Key="Lbl_HudOpacity">HUD opacity</sys:String>
+    <sys:String x:Key="Lbl_HudAlignment">HUD alignment</sys:String>
+    <sys:String x:Key="HudAlignment_Left">Left</sys:String>
+    <sys:String x:Key="HudAlignment_Center">Center</sys:String>
+    <sys:String x:Key="HudAlignment_Right">Right</sys:String>
+    <sys:String x:Key="HudStyle_Classic">Classic</sys:String>
+    <sys:String x:Key="HudStyle_Minimal">Minimal</sys:String>
+    <sys:String x:Key="HudStyle_Neon">Neon</sys:String>
+    <sys:String x:Key="HudStyle_Pill">Pill</sys:String>
 
     <!-- Capture -->
     <sys:String x:Key="Sec_Capture">CAPTURE / OBS</sys:String>
@@ -125,7 +166,18 @@
     <sys:String x:Key="Lbl_PositionX">Position X</sys:String>
     <sys:String x:Key="Lbl_PositionY">Position Y</sys:String>
     <sys:String x:Key="Lbl_KeyRadius">Corner radius of this key</sys:String>
+    <sys:String x:Key="Lbl_BorderThickness">Frame thickness</sys:String>
+    <sys:String x:Key="Lbl_BorderColor">Frame color (#AARRGGBB)</sys:String>
+    <sys:String x:Key="Lbl_BorderAnimation">Frame animation</sys:String>
+    <sys:String x:Key="BorderAnim_Auto">Auto (follows the key)</sys:String>
+    <sys:String x:Key="BorderAnim_Pulse">Pulse (beats on press and hold)</sys:String>
+    <sys:String x:Key="BorderAnim_Breathing">Breathing (soft glow at rest)</sys:String>
+    <sys:String x:Key="BorderAnim_Rainbow">Rainbow (cycles colors)</sys:String>
+    <sys:String x:Key="BorderAnim_Flash">White flash on press</sys:String>
+    <sys:String x:Key="Btn_Auto">Auto</sys:String>
+    <sys:String x:Key="Tip_BorderColorAuto">Back to the automatic color (derived from the key color)</sys:String>
     <sys:String x:Key="Btn_ApplyColorAll">Apply color to all</sys:String>
+    <sys:String x:Key="Btn_ApplyBorderAll">Apply frame to all…</sys:String>
     <sys:String x:Key="Btn_ResetCounters">Reset counters</sys:String>
     <sys:String x:Key="Hint_DragKeys">You can also drag the keys directly on the overlay with “Edit mode” enabled.</sys:String>
     <sys:String x:Key="Btn_AddKeyCapture">Add key (press one)</sys:String>
@@ -148,6 +200,71 @@
     <sys:String x:Key="Btn_SaveProfile">Save profile</sys:String>
     <sys:String x:Key="Btn_Close">Close</sys:String>
 
+    <!-- Color picker -->
+    <sys:String x:Key="Picker_Title">Pick a color</sys:String>
+    <sys:String x:Key="Picker_Brightness">Brightness</sys:String>
+    <sys:String x:Key="Picker_Opacity">Opacity</sys:String>
+    <sys:String x:Key="Picker_Preview">Preview</sys:String>
+    <sys:String x:Key="Picker_Hex">Color (#AARRGGBB)</sys:String>
+    <sys:String x:Key="Tip_PickColor">Pick a color with the wheel…</sys:String>
+    <sys:String x:Key="Btn_Accept">Accept</sys:String>
+    <sys:String x:Key="Btn_Cancel">Cancel</sys:String>
+
+    <!-- FNF combo HUD -->
+    <sys:String x:Key="Sec_Combo">COMBO (FNF)</sys:String>
+    <sys:String x:Key="Chk_ComboHud">Enable combo HUD</sys:String>
+    <sys:String x:Key="Lbl_ComboSize">Size</sys:String>
+    <sys:String x:Key="Lbl_ComboOpacity">Opacity</sys:String>
+    <sys:String x:Key="Lbl_ComboColor">Color</sys:String>
+    <sys:String x:Key="Lbl_ComboBridgeFile">Bridge file</sys:String>
+    <sys:String x:Key="Lbl_ComboAnim">Animation</sys:String>
+    <sys:String x:Key="Lbl_ComboIntensity">Intensity</sys:String>
+    <sys:String x:Key="Lbl_ComboPartNumber">Combo number</sys:String>
+    <sys:String x:Key="Lbl_ComboPartStats">Stats (MAX / MISSES / ACC.)</sys:String>
+    <sys:String x:Key="Lbl_ComboPartMiss">MISS notice</sys:String>
+    <sys:String x:Key="ComboAnim_None">No animation</sys:String>
+    <sys:String x:Key="ComboAnim_Pulse">Pulse</sys:String>
+    <sys:String x:Key="ComboAnim_Pop">Pop</sys:String>
+    <sys:String x:Key="ComboAnim_Bounce">Bounce</sys:String>
+    <sys:String x:Key="ComboAnim_Slide">Slide</sys:String>
+    <sys:String x:Key="ComboAnim_Flip">Flip</sys:String>
+    <sys:String x:Key="ComboAnim_Burn">Burn</sys:String>
+    <sys:String x:Key="Btn_ComboDetect">Detect game…</sys:String>
+    <sys:String x:Key="Btn_ComboBrowse">Browse…</sys:String>
+    <sys:String x:Key="Btn_ComboResetPath">Reset</sys:String>
+    <sys:String x:Key="Btn_ComboRepair">Repair install</sys:String>
+    <sys:String x:Key="Tip_ComboRepair">Rewrites anything missing or lost after updating the mod.</sys:String>
+    <sys:String x:Key="Hint_Combo">The HUD only shows while the game is writing. Drag it in edit mode to place it.</sys:String>
+    <sys:String x:Key="Combo_StateOff">Combo HUD off</sys:String>
+    <sys:String x:Key="Combo_StateWaiting">Waiting for the game (is the mod running?)</sys:String>
+    <sys:String x:Key="Combo_StateActive">Connected · {0} · combo {1} · misses {2}</sys:String>
+    <sys:String x:Key="Combo_StateIdle">No data yet</sys:String>
+    <sys:String x:Key="Combo_Installed">Installed in:&#10;{0}</sys:String>
+    <sys:String x:Key="Combo_PathApplied">Bridge file:&#10;{0}</sys:String>
+    <sys:String x:Key="Combo_InvalidPath">That path is not valid. The default one will be used.</sys:String>
+    <sys:String x:Key="Combo_ResetPath">Bridge file reset.</sys:String>
+    <sys:String x:Key="Combo_Repaired">Installation repaired. Written:&#10;{0}</sys:String>
+    <sys:String x:Key="Combo_RepairComplete">The installation was already complete; nothing was changed.</sys:String>
+    <sys:String x:Key="Combo_RepairNoGame">No game installed yet. Use "Detect game." first.</sys:String>
+
+    <!-- Game picker (combo bridge) -->
+    <sys:String x:Key="GamePicker_Title">Detect game</sys:String>
+    <sys:String x:Key="GamePicker_Intro">Pick the running game to install the combo HUD adapter. Files are only written inside its own folder.</sys:String>
+    <sys:String x:Key="GamePicker_Refresh">Refresh</sys:String>
+    <sys:String x:Key="GamePicker_Browse">Browse .exe…</sys:String>
+    <sys:String x:Key="GamePicker_FilterExe">Executables (*.exe)|*.exe|All files|*.*</sys:String>
+    <sys:String x:Key="GamePicker_ColProcess">Process</sys:String>
+    <sys:String x:Key="GamePicker_ColEngine">Engine</sys:String>
+    <sys:String x:Key="GamePicker_ColTitle">Window</sys:String>
+    <sys:String x:Key="GamePicker_EngineUnknown">Unknown</sys:String>
+    <sys:String x:Key="GamePicker_NotRunning">Picked manually (not running)</sys:String>
+    <sys:String x:Key="GamePicker_NoSelection">Select a game from the list.</sys:String>
+    <sys:String x:Key="GamePicker_Selection">Game: {0}&#10;Engine: {1}&#10;Folder: {2}&#10;&#10;These files will be written:</sys:String>
+    <sys:String x:Key="GamePicker_DirUnknown">no accessible folder</sys:String>
+    <sys:String x:Key="GamePicker_CannotInstall">Cannot install: the engine or the game folder was not identified.</sys:String>
+    <sys:String x:Key="GamePicker_Install">Install</sys:String>
+    <sys:String x:Key="GamePicker_InstallFailed">Install failed:&#10;{0}</sys:String>
+
     <!-- Computed panel labels -->
     <sys:String x:Key="Label_CanvasInfo">Content: {0} × {1} px (without window padding). Current canvas: {2} × {3} px.</sys:String>
     <sys:String x:Key="Label_NoKeys">The profile has no keys.</sys:String>
@@ -166,6 +283,7 @@
 
     <!-- Context menu -->
     <sys:String x:Key="Menu_Visual">Visual settings…</sys:String>
+    <sys:String x:Key="Menu_Combo">Combo (FNF)…</sys:String>
     <sys:String x:Key="Menu_Size">Window size…</sys:String>
     <sys:String x:Key="Menu_Keys">Key settings…</sys:String>
     <sys:String x:Key="Menu_GameMode">Game mode</sys:String>
@@ -186,6 +304,9 @@
     <sys:String x:Key="Hud_Total">TOTAL</sys:String>
     <sys:String x:Key="Hud_Kps">KPS</sys:String>
     <sys:String x:Key="Hud_Peak">PEAK</sys:String>
+    <sys:String x:Key="Combo_Max">MAX</sys:String>
+    <sys:String x:Key="Combo_Misses">MISSES</sys:String>
+    <sys:String x:Key="Combo_Accuracy">ACC.</sys:String>
     <sys:String x:Key="Mode_Game">Game mode</sys:String>
     <sys:String x:Key="Mode_Edit">Edit mode</sys:String>
     <sys:String x:Key="Edit_Banner">EDIT MODE — drag the keys · right click for the menu</sys:String>
@@ -215,6 +336,7 @@
     <sys:String x:Key="Msg_SaveOk">Profile saved to:&#10;{0}</sys:String>
     <sys:String x:Key="Msg_SaveFailed">Could not save the profile:&#10;{0}</sys:String>
     <sys:String x:Key="Msg_InvalidColor">Invalid color. Use #RRGGBB or #AARRGGBB.</sys:String>
+    <sys:String x:Key="Msg_ApplyBorderAll">Copy the frame of key {0} ({1} px, {2}, {3}) to the other {4} keys?</sys:String>
     <sys:String x:Key="Msg_HookFailed">Could not install the global input hook.&#10;&#10;{0}</sys:String>
     <sys:String x:Key="Msg_Unexpected">Unexpected error:&#10;{0}&#10;&#10;Technical details in:&#10;{1}</sys:String>
 

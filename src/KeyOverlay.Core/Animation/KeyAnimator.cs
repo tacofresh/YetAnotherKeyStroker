@@ -49,8 +49,16 @@ public struct KeyVisualState
 /// </summary>
 public sealed class KeyAnimator
 {
-    private readonly KeyBinding _binding;
+    private KeyBinding _binding;
     private Rgba _baseColor;
+
+    // Marco configurado por el usuario: color fijo opcional y cuánto se separa su
+    // grosor base de los 1.5 px originales (las animaciones mantienen su variación).
+    private Rgba _borderColor;
+    private bool _hasBorderColor;
+    private float _borderThicknessDelta;
+    private BorderAnimationMode _borderAnimation;
+    private float _borderTime;         // reloj propio de las animaciones del marco
 
     private float _pressGlow;          // 0..1 decae
     private float _holdSeconds;        // tiempo mantenido (para el lane)
@@ -70,16 +78,31 @@ public sealed class KeyAnimator
     {
         _binding = binding;
         _baseColor = Rgba.Parse(binding.Color, new Rgba(0.33f, 0.85f, 1f, 1f));
+        ReadBorderConfig();
     }
 
     public KeyBinding Binding => _binding;
 
     public bool IsDown { get; private set; }
 
-    /// <summary>Recalcula el color base (al editar el perfil en caliente).</summary>
+    /// <summary>Recalcula el color base y el marco (al editar el perfil en caliente).</summary>
     public void ApplyBinding(KeyBinding binding)
     {
+        _binding = binding;
         _baseColor = Rgba.Parse(binding.Color, _baseColor);
+        ReadBorderConfig();
+    }
+
+    private void ReadBorderConfig()
+    {
+        _hasBorderColor = Rgba.TryParse(_binding.BorderColor, out _borderColor);
+
+        double thickness = double.IsFinite(_binding.BorderThickness) ? _binding.BorderThickness : 1.5;
+        _borderThicknessDelta = (float)Math.Clamp(thickness, 0, 12) - 1.5f;
+
+        _borderAnimation = Enum.IsDefined(_binding.BorderAnimation)
+            ? _binding.BorderAnimation
+            : BorderAnimationMode.Auto;
     }
 
     public void OnPress()
@@ -119,6 +142,7 @@ public sealed class KeyAnimator
     {
         if (dt <= 0f) return;
 
+        _borderTime += dt;
         _pressGlow = MathF.Max(0f, _pressGlow - dt / (float)Math.Max(0.016, settings.PulseDecaySeconds));
 
         if (IsDown)
@@ -230,7 +254,98 @@ public sealed class KeyAnimator
                 break;
         }
 
+        ApplyBorder(ref state);
+
         return state;
+    }
+
+    /// <summary>
+    /// Aplica el marco configurado sobre el estado que dejó la animación de la tecla.
+    /// En <see cref="BorderAnimationMode.Auto"/> conserva el grosor animado y hace
+    /// reaccionar al color propio; con animación de marco propia, esta marca el
+    /// color y el grosor del borde y la animación de la tecla sigue con el resto.
+    /// </summary>
+    private void ApplyBorder(ref KeyVisualState state)
+    {
+        if (_borderAnimation == BorderAnimationMode.Auto)
+        {
+            state.BorderThickness = MathF.Max(0f, state.BorderThickness + _borderThicknessDelta);
+
+            if (_hasBorderColor)
+            {
+                // En reposo se ve el color elegido; al pulsar o mantener se ilumina
+                // hacia blanco igual que lo haría el color derivado de la tecla.
+                state.BorderColor = Lighten(_borderColor, ComputeLit(state.BorderColor));
+            }
+
+            return;
+        }
+
+        Rgba rest = _hasBorderColor ? _borderColor : _baseColor.Scale(0.55f);
+        float baseThickness = MathF.Max(0f, 1.5f + _borderThicknessDelta);
+
+        switch (_borderAnimation)
+        {
+            case BorderAnimationMode.Pulse:
+            {
+                float pulse = _pressGlow;
+                if (IsDown)
+                {
+                    // Mantenida: sigue latiendo a ~2.2 Hz mientras el pressGlow se apaga.
+                    pulse = MathF.Max(pulse, 0.55f + 0.45f * MathF.Sin(_holdSeconds * MathF.Tau * 2.2f));
+                }
+
+                pulse = Math.Clamp(pulse, 0f, 1f);
+                state.BorderColor = Lighten(rest, pulse);
+                state.BorderThickness = baseThickness + 2.5f * pulse;
+                break;
+            }
+
+            case BorderAnimationMode.Breathing:
+            {
+                // Ciclo suave de 2.4 s: se apaga (oscurece) y vuelve a brillar.
+                float breath = 0.5f + 0.5f * MathF.Sin(_borderTime * MathF.Tau / 2.4f);
+                state.BorderColor = Rgba.Lerp(rest.Scale(0.6f), Lighten(rest, 0.6f), breath);
+                state.BorderThickness = baseThickness + 1.5f * breath;
+                break;
+            }
+
+            case BorderAnimationMode.Rainbow:
+                state.BorderColor = Rainbow(rest, _borderTime);
+                state.BorderThickness = baseThickness;
+                break;
+
+            case BorderAnimationMode.Flash:
+            {
+                float flash = Math.Clamp(_pressGlow, 0f, 1f);
+                state.BorderColor = Rgba.Lerp(rest, new Rgba(1f, 1f, 1f, rest.A), flash);
+                state.BorderThickness = baseThickness + 3.5f * flash;
+                break;
+            }
+        }
+    }
+
+    /// <summary>Cuánto se ha iluminado el borde de la animación respecto al reposo (0..1.4).</summary>
+    private float ComputeLit(Rgba animated)
+    {
+        float baseLum = Luminance(_baseColor);
+        float restLum = baseLum * 0.55f;
+        float range = MathF.Max(0.06f, baseLum - restLum);
+        return Math.Clamp((Luminance(animated) - restLum) / range, 0f, 1.4f);
+    }
+
+    /// <summary>Aclara un color hacia blanco conservando su alfa (0 = igual, 1 = 60 % blanco).</summary>
+    private static Rgba Lighten(Rgba color, float amount) =>
+        Rgba.Lerp(color, new Rgba(1f, 1f, 1f, color.A), Math.Clamp(amount, 0f, 1f) * 0.6f);
+
+    private static float Luminance(in Rgba c) => 0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B;
+
+    /// <summary>Arcoíris: una vuelta completa cada 4 s, conservando el alfa del color base.</summary>
+    private static Rgba Rainbow(Rgba rest, float time)
+    {
+        var hsv = HsvColor.FromRgba(rest);
+        double hue = (time * 90.0) % 360.0;
+        return new HsvColor(hue, Math.Max(hsv.S, 0.85), Math.Max(hsv.V, 0.9)).ToRgba(rest.A);
     }
 
     private void ApplyLane(ref KeyVisualState state, AnimationSettings settings)
