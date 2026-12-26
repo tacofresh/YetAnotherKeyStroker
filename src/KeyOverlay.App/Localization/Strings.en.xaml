@@ -247,6 +247,30 @@
     <sys:String x:Key="Combo_RepairComplete">The installation was already complete; nothing was changed.</sys:String>
     <sys:String x:Key="Combo_RepairNoGame">No game installed yet. Use "Detect game." first.</sys:String>
 
+    <sys:String x:Key="Sec_Toast">MILESTONE TOAST</sys:String>
+    <sys:String x:Key="Chk_Toast">Show an image at 50, 100, 150…</sys:String>
+    <sys:String x:Key="Hint_ToastDrop">Drop images or folders here, or use the buttons. Folders are read on the fly.</sys:String>
+    <sys:String x:Key="Btn_ToastAddFiles">Add images…</sys:String>
+    <sys:String x:Key="Btn_ToastAddFolder">Add folder…</sys:String>
+    <sys:String x:Key="Btn_ToastRemove">Remove</sys:String>
+    <sys:String x:Key="Btn_ToastClear">Clear</sys:String>
+    <sys:String x:Key="Lbl_ToastWidth">Width</sys:String>
+    <sys:String x:Key="Lbl_ToastDuration">Duration (s)</sys:String>
+    <sys:String x:Key="Lbl_ToastOpacity">Opacity</sys:String>
+    <sys:String x:Key="Chk_ToastRandom">Random image</sys:String>
+    <sys:String x:Key="Tip_ToastRandom">With several images, every toast uses a different one (never the same twice in a row).</sys:String>
+    <sys:String x:Key="Lbl_ToastRepeat">Repeat</sys:String>
+    <sys:String x:Key="Toast_KindFile">file</sys:String>
+    <sys:String x:Key="Toast_KindFolder">folder</sys:String>
+    <sys:String x:Key="Toast_Count">{0} images added</sys:String>
+    <sys:String x:Key="Toast_CountEmpty">No images yet: without them a frame using the HUD colors is drawn.</sys:String>
+    <sys:String x:Key="Toast_AddFilesTitle">Choose toast images</sys:String>
+    <sys:String x:Key="Toast_AddFolderTitle">Choose an image folder</sys:String>
+    <sys:String x:Key="Toast_ImageFilter">Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*</sys:String>
+    <sys:String x:Key="ToastRepeat_PerSong">Once per song</sys:String>
+    <sys:String x:Key="ToastRepeat_Always">Every time it is reached</sys:String>
+    <sys:String x:Key="ToastRepeat_AfterDrop">When the milestone is regained after a drop</sys:String>
+
     <!-- Game picker (combo bridge) -->
     <sys:String x:Key="GamePicker_Title">Detect game</sys:String>
     <sys:String x:Key="GamePicker_Intro">Pick the running game to install the combo HUD adapter. Files are only written inside its own folder.</sys:String>

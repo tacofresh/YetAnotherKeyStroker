@@ -13,7 +13,7 @@
     <AssemblyName>KeyOverlay</AssemblyName>
     <RootNamespace>KeyOverlay.App</RootNamespace>
     <!-- La comparación con el último release de GitHub usa esta versión. -->
-    <Version>2.0.1</Version>
+    <Version>2.1.0</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <PublishSingleFile>false</PublishSingleFile>
   </PropertyGroup>

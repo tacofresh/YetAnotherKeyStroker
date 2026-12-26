@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -613,6 +614,18 @@ public partial class SettingsWindow : Window
 
         ComboPathBox.Text = _overlay.ComboBridgePath;
 
+        // Aviso de hitos: estado, imágenes y aspecto guardados en el perfil.
+        var toast = combo.Toast ??= new ComboToastSettings();
+        ToastCheck.IsChecked = toast.Enabled;
+        ToastWidthSlider.Value = Math.Clamp(toast.Width, ComboToastSettings.MinWidth, ComboToastSettings.MaxWidth);
+        ToastDurationSlider.Value = Math.Clamp(toast.Duration, ComboToastSettings.MinSeconds, ComboToastSettings.MaxSeconds);
+        ToastOpacitySlider.Value = Math.Clamp(toast.Opacity, ComboToastSettings.MinOpacity, ComboToastSettings.MaxOpacity);
+        ToastRandomCheck.IsChecked = toast.RandomImage;
+        RebuildToastRepeatCombo();
+        ToastList.Items.Clear();
+        foreach (string path in toast.Images) ToastList.Items.Add(new ToastEntry(path));
+        UpdateToastCount();
+
         UpdateComboState();
 
         ChromaCheck.IsChecked = anim.ChromaKeyEnabled;
@@ -964,6 +977,301 @@ public partial class SettingsWindow : Window
             part.Color = inheritColor;
         else if (Rgba.TryParse(text, out _))
             part.Color = text;
+    }
+
+    // ------------------------------------------------------------ aviso de hitos (toast)
+
+    /// <summary>Entrada de la lista: archivo suelto o carpeta con imágenes.</summary>
+    private sealed class ToastEntry
+    {
+        public ToastEntry(string path)
+        {
+            Path = path;
+            IsFolder = Directory.Exists(path);
+            Display = IsFolder ? System.IO.Path.GetFileName(path.TrimEnd('\\', '/')) : System.IO.Path.GetFileName(path);
+            if (string.IsNullOrWhiteSpace(Display)) Display = path;
+            Kind = IsFolder ? Loc.T("Toast_KindFolder") : Loc.T("Toast_KindFile");
+            Thumbnail = LoadThumbnail(path);
+        }
+
+        public string Path { get; }
+        public bool IsFolder { get; }
+        public string Display { get; }
+        public string Kind { get; }
+        public System.Windows.Media.Imaging.BitmapSource? Thumbnail { get; }
+
+        public override string ToString() => Display;
+
+        /// <summary>
+        /// Miniatura barata: se decodifica a 64 px de ancho con la imagen encogida
+        /// por el propio decodificador. En carpetas se usa la primera imagen que haya.
+        /// </summary>
+        private static System.Windows.Media.Imaging.BitmapSource? LoadThumbnail(string path)
+        {
+            string? file = path;
+
+            try
+            {
+                if (Directory.Exists(path))
+                {
+                    file = Directory.EnumerateFiles(path, "*", SearchOption.TopDirectoryOnly)
+                        .Where(f => Types.Contains(System.IO.Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+                        .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                        .FirstOrDefault();
+                }
+
+                if (file is null || !File.Exists(file)) return null;
+
+                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bitmap.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache;
+                bitmap.DecodePixelWidth = 64;
+                bitmap.UriSource = new Uri(file, UriKind.Absolute);
+                bitmap.EndInit();
+                bitmap.Freeze();
+                return bitmap;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
+                                           or FileFormatException
+                                           or System.Security.SecurityException)
+            {
+                return null;
+            }
+        }
+
+        internal static readonly string[] Types = { ".png", ".jpg", ".jpeg", ".bmp", ".gif" };
+    }
+
+    /// <summary>
+    /// Acepta los archivos que se arrastran a la ventana: imágenes sueltas o
+    /// carpetas (de las que luego se leen las imágenes que contengan).
+    /// </summary>
+    private static List<string> AcceptedPaths(System.Windows.IDataObject? data)
+    {
+        var result = new List<string>();
+        if (data is null || !data.GetDataPresent(DataFormats.FileDrop)) return result;
+
+        if (data.GetData(DataFormats.FileDrop) is not string[] paths) return result;
+
+        foreach (string path in paths)
+        {
+            if (Directory.Exists(path))
+            {
+                result.Add(path);
+            }
+            else if (File.Exists(path))
+            {
+                string extension = System.IO.Path.GetExtension(path);
+                if (ToastEntry.Types.Contains(extension, StringComparer.OrdinalIgnoreCase))
+                    result.Add(path);
+            }
+        }
+
+        return result;
+    }
+
+    private void Window_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = AcceptedPaths(e.Data).Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void Window_Drop(object sender, DragEventArgs e)
+    {
+        var paths = AcceptedPaths(e.Data);
+        if (paths.Count == 0)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        // Soltar fuera de la zona también añade: la ventana entera es un destino.
+        AddToastPaths(paths);
+        ToastDropZone.Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF));
+        Tabs.SelectedIndex = (int)SettingsTab.Combo;
+        e.Handled = true;
+    }
+
+    private void ToastDropZone_DragOver(object sender, DragEventArgs e)
+    {
+        bool ok = AcceptedPaths(e.Data).Count > 0;
+        e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
+        ToastDropZone.Background = new SolidColorBrush(Color.FromArgb(ok ? (byte)0x22 : (byte)0x0A, 0xFF, 0x53, 0xD8));
+        e.Handled = true;
+    }
+
+    private void ToastDropZone_DragLeave(object sender, DragEventArgs e)
+    {
+        ToastDropZone.Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF));
+        e.Handled = true;
+    }
+
+    private void ToastDropZone_Drop(object sender, DragEventArgs e)
+    {
+        ToastDropZone.Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF));
+
+        var paths = AcceptedPaths(e.Data);
+        if (paths.Count == 0)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        AddToastPaths(paths);
+        e.Handled = true;
+    }
+
+    /// <summary>Añade rutas a la lista sin duplicar (la búsqueda no distingue mayúsculas).</summary>
+    private void AddToastPaths(IEnumerable<string> paths)
+    {
+        if (!CanApplyWith(ToastList)) return;
+
+        var existing = ToastList.Items.OfType<ToastEntry>()
+            .Select(entry => entry.Path)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        int added = 0;
+        foreach (string raw in paths)
+        {
+            string path;
+            try
+            {
+                path = System.IO.Path.GetFullPath(Environment.ExpandEnvironmentVariables(raw.Trim()));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                continue;
+            }
+
+            if (!existing.Add(path)) continue;
+
+            ToastList.Items.Add(new ToastEntry(path));
+            added++;
+        }
+
+        if (added == 0) return;
+
+        _working.Animation.ComboHud ??= new ComboHudSettings();
+        _working.Animation.ComboHud.Toast.Images = ToastList.Items.OfType<ToastEntry>()
+            .Select(entry => entry.Path)
+            .ToList();
+
+        UpdateToastCount();
+        Toast_Changed(this, new RoutedEventArgs());
+    }
+
+    private void ToastAddFiles_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApply) return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = Loc.T("Toast_AddFilesTitle"),
+            Filter = Loc.T("Toast_ImageFilter"),
+            Multiselect = true
+        };
+
+        if (dialog.ShowDialog(this) == true) AddToastPaths(dialog.FileNames);
+    }
+
+    private void ToastAddFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApply) return;
+
+        var dialog = new OpenFolderDialog
+        {
+            Title = Loc.T("Toast_AddFolderTitle"),
+            Multiselect = true
+        };
+
+        if (dialog.ShowDialog(this) == true) AddToastPaths(dialog.FolderNames);
+    }
+
+    private void ToastRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanApplyWith(ToastList)) return;
+
+        var selected = ToastList.SelectedItems.OfType<ToastEntry>().ToList();
+        if (selected.Count == 0) return;
+
+        foreach (var entry in selected) ToastList.Items.Remove(entry);
+
+        _working.Animation.ComboHud ??= new ComboHudSettings();
+        _working.Animation.ComboHud.Toast.Images = ToastList.Items.OfType<ToastEntry>()
+            .Select(entry => entry.Path)
+            .ToList();
+
+        UpdateToastCount();
+        Toast_Changed(this, new RoutedEventArgs());
+    }
+
+    private void ToastList_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Delete) return;
+
+        ToastRemove_Click(sender, new RoutedEventArgs());
+        e.Handled = true;
+    }
+
+    private void UpdateToastCount()
+    {
+        if (ToastCountLabel is null) return;
+
+        int count = ToastList.Items.Count;
+        ToastCountLabel.Text = count == 0
+            ? Loc.T("Toast_CountEmpty")
+            : Loc.F("Toast_Count", count);
+    }
+
+    /// <summary>Ancho, duración, opacidad, aleatorio y repetición del aviso.</summary>
+    private void ReadToastSettings(ComboToastSettings toast)
+    {
+        toast.Enabled = ToastCheck.IsChecked == true;
+        toast.Width = Math.Clamp(ToastWidthSlider.Value, ComboToastSettings.MinWidth, ComboToastSettings.MaxWidth);
+        toast.Duration = Math.Clamp(ToastDurationSlider.Value, ComboToastSettings.MinSeconds, ComboToastSettings.MaxSeconds);
+        toast.Opacity = Math.Clamp(ToastOpacitySlider.Value, ComboToastSettings.MinOpacity, ComboToastSettings.MaxOpacity);
+        toast.RandomImage = ToastRandomCheck.IsChecked == true;
+
+        if (ToastRepeatCombo.SelectedItem is ToastRepeatEntry repeat) toast.Repeat = repeat.Repeat;
+
+        toast.Images = ToastList.Items.OfType<ToastEntry>().Select(entry => entry.Path).ToList();
+    }
+
+    private void Toast_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!CanApplyWith(ToastCheck, ToastWidthSlider, ToastDurationSlider,
+                ToastOpacitySlider, ToastRandomCheck, ToastRepeatCombo, ToastList))
+            return;
+
+        _working.Animation.ComboHud ??= new ComboHudSettings();
+        ReadToastSettings(_working.Animation.ComboHud.Toast);
+        ApplyLive();
+    }
+
+    private void RebuildToastRepeatCombo()
+    {
+        if (ToastRepeatCombo is null) return;
+
+        var previous = (ToastRepeatCombo.SelectedItem as ToastRepeatEntry)?.Repeat
+            ?? _working.Animation.ComboHud?.Toast.Repeat
+            ?? ComboToastRepeat.PerSong;
+
+        ToastRepeatCombo.Items.Clear();
+        foreach (var repeat in Enum.GetValues<ComboToastRepeat>())
+            ToastRepeatCombo.Items.Add(new ToastRepeatEntry(repeat));
+
+        foreach (ToastRepeatEntry entry in ToastRepeatCombo.Items)
+        {
+            if (entry.Repeat != previous) continue;
+            ToastRepeatCombo.SelectedItem = entry;
+            break;
+        }
+    }
+
+    private sealed record ToastRepeatEntry(ComboToastRepeat Repeat)
+    {
+        public override string ToString() => Loc.T("ToastRepeat_" + Repeat);
     }
 
     // ------------------------------------------------------------ combo (FNF)

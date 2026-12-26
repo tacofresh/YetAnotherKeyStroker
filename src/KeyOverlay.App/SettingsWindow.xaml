@@ -9,6 +9,9 @@
         Background="#FF12161D"
         WindowStartupLocation="CenterScreen"
         ResizeMode="CanResizeWithGrip"
+        AllowDrop="True"
+        DragOver="Window_DragOver"
+        Drop="Window_Drop"
         FontFamily="Segoe UI">
 
     <Window.Resources>
@@ -729,6 +732,126 @@
                                 <Button Content="…" Width="30" Margin="6,0,0,0" Tag="combo-miss"
                                         Click="ColorPicker_Click" ToolTip="{DynamicResource Tip_PickColor}"/>
                             </StackPanel>
+                        </Grid>
+
+                        <!-- Aviso de hitos (toast): imagen propia que sale bajo el HUD
+                             al llegar a 50, 100, 150... Se puede añadir soltando
+                             archivos o carpetas en la ventana. -->
+                        <TextBlock Text="{DynamicResource Sec_Toast}" Style="{StaticResource CompactSection}"/>
+                        <CheckBox x:Name="ToastCheck" Content="{DynamicResource Chk_Toast}"
+                                  Checked="Toast_Changed" Unchecked="Toast_Changed" Margin="0,0,0,6"/>
+
+                        <Border x:Name="ToastDropZone"
+                                AllowDrop="True"
+                                DragOver="ToastDropZone_DragOver"
+                                DragLeave="ToastDropZone_DragLeave"
+                                Drop="ToastDropZone_Drop"
+                                BorderBrush="#33FFFFFF" BorderThickness="1"
+                                CornerRadius="6" Padding="8" Margin="0,0,0,6"
+                                Background="#0AFFFFFF">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Hint_ToastDrop}"
+                                           FontSize="10" Foreground="#8FFFFFFF"
+                                           TextWrapping="Wrap" HorizontalAlignment="Center"
+                                           TextAlignment="Center"/>
+                                <ListBox x:Name="ToastList" Height="120" Margin="0,6,0,0"
+                                         Background="#12FFFFFF" BorderThickness="1"
+                                         BorderBrush="#22FFFFFF"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         SelectionMode="Extended"
+                                         KeyDown="ToastList_KeyDown">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,1">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" Width="56" Height="32"
+                                                        CornerRadius="3" Background="#10FFFFFF"
+                                                        BorderBrush="#22FFFFFF" BorderThickness="1"
+                                                        SnapsToDevicePixels="True">
+                                                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"
+                                                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Text="{Binding Display}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="8,0,4,0" FontSize="11"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Kind}"
+                                                           VerticalAlignment="Center"
+                                                           FontSize="9" Foreground="#70FFFFFF"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="{DynamicResource Btn_ToastAddFiles}"
+                                    Click="ToastAddFiles_Click"/>
+                            <Button Grid.Column="1" Content="{DynamicResource Btn_ToastAddFolder}"
+                                    Click="ToastAddFolder_Click" Margin="6,0,0,0"/>
+                            <Button Grid.Column="2" Content="{DynamicResource Btn_ToastRemove}"
+                                    Click="ToastRemove_Click" Margin="6,0,0,0"/>
+                            <TextBlock x:Name="ToastCountLabel" Grid.Column="3" Text=""
+                                       FontSize="10" Foreground="#8FFFFFFF"
+                                       VerticalAlignment="Center" Margin="10,0,0,0"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+
+                        <Grid Style="{StaticResource SliderRow}" Margin="0,6,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lbl_ToastWidth}" VerticalAlignment="Center"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,6,0"/>
+                            <Slider x:Name="ToastWidthSlider" Grid.Column="1" Minimum="40" Maximum="1200"
+                                    TickFrequency="1" IsSnapToTickEnabled="True"
+                                    ValueChanged="Toast_Changed"/>
+                            <TextBlock Grid.Column="2" Text="{DynamicResource Lbl_ToastDuration}" VerticalAlignment="Center"
+                                       Style="{StaticResource FieldLabel}" Margin="12,0,6,0"/>
+                            <Slider x:Name="ToastDurationSlider" Grid.Column="3" Width="110"
+                                    Minimum="0.4" Maximum="8" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                    ValueChanged="Toast_Changed"/>
+                        </Grid>
+
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lbl_ToastOpacity}" VerticalAlignment="Center"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,6,0"/>
+                            <Slider x:Name="ToastOpacitySlider" Grid.Column="1" Minimum="0.05" Maximum="1"
+                                    TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                    ValueChanged="Toast_Changed"/>
+                            <CheckBox x:Name="ToastRandomCheck" Grid.Column="2" Content="{DynamicResource Chk_ToastRandom}"
+                                      ToolTip="{DynamicResource Tip_ToastRandom}"
+                                      Checked="Toast_Changed" Unchecked="Toast_Changed" Margin="12,0,0,0"/>
+                        </Grid>
+
+                        <Grid Style="{StaticResource SliderRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lbl_ToastRepeat}" VerticalAlignment="Center"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,6,0"/>
+                            <ComboBox x:Name="ToastRepeatCombo" Grid.Column="1" SelectionChanged="Toast_Changed"/>
                         </Grid>
 
                         <TextBlock Text="{DynamicResource Lbl_ComboBridgeFile}" Style="{StaticResource FieldLabel}" Margin="0,4,0,2"/>

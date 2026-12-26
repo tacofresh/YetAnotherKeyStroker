@@ -3,6 +3,51 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [2.1.0] - 2026-12-26
+
+Actualización de funciones: el HUD de combo deja de ser solo un número y avisa de
+los hitos con imágenes propias.
+
+### Añadido
+
+#### Aviso de hitos (toast)
+
+- **Aviso al alcanzar hitos**: al llegar a 50, 100, 150, 200, 250, 300, 350 y, a
+  partir de ahí, de 100 en 100 (400, 500, 600…), aparece una imagen bajo el HUD de
+  combo con la palabra «COMBO» y el número encima, usando la tipografía y el color
+  del HUD.
+- **Tu propia imagen**: el aviso acepta una o varias imágenes, sueltas o desde
+  carpetas enteras (PNG, JPG, BMP y GIF). Con varias y la opción de aleatorio,
+  cada aviso usa una distinta sin repetir la anterior.
+- **Sin imagen también funciona**: si no hay ninguna configurada se dibuja un marco
+  con los colores del HUD y el número dentro.
+- **Ajustes en la pestaña Combo**: activar o desactivar, ancho, segundos en pantalla,
+  opacidad, imagen aleatoria y cuándo se repite un hito: una vez por canción, cada
+  vez que se alcanza o al recuperarlo después de una caída.
+- **Un aviso por lectura**: si el combo pega un salto grande, avisa solo del hito
+  más alto alcanzado en ese momento, sin encadenar todos los intermedios.
+- **Recibe datos aunque el HUD esté oculto**: el aviso se dispara igualmente aunque
+  hayas apagado el HUD de combo.
+- **Colocación libre**: aparece justo debajo del HUD, y en modo edición se puede
+  arrastrar a donde quieras.
+
+#### Imágenes del aviso
+
+- **Arrastrar y soltar en la ventana**: suelta archivos o carpetas de imágenes en
+  cualquier punto de la ventana de ajustes y se añaden a la lista.
+- **Botones separados**: «Añadir imágenes…» para archivos sueltos y «Añadir
+  carpeta…» para directorios completos.
+- **Lista con miniatura**: cada entrada muestra el nombre y una vista previa de la
+  imagen; las carpetas usan la primera que encuentren. Se quitan con el botón o
+  con la tecla `Supr`.
+
+### Notas
+
+- Los perfiles antiguos siguen funcionando: la sección del aviso se crea sola y
+  queda desactivada hasta que la actives.
+- Las rutas e imágenes se guardan en el perfil, así que cada perfil puede tener su
+  propio conjunto y estilo de aviso.
+
 ## [2.0.1] - 2026-12-26
 
 Parche de presentación: la aplicación deja de ser un ejecutable anónimo y muestra

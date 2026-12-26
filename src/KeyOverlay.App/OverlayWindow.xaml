@@ -185,6 +185,57 @@
             </StackPanel>
         </Canvas>
 
+        <!-- Aviso de hito del combo (toast): imagen propia con «COMBO» y el número
+             encima. Vive debajo del HUD o donde se arrastre en modo edición. -->
+        <Canvas x:Name="ToastCanvas" Grid.RowSpan="2" ClipToBounds="False">
+            <Grid x:Name="ToastRoot"
+                  Width="320" Height="120"
+                  Opacity="0"
+                  IsHitTestVisible="False"
+                  RenderTransformOrigin="0.5,0.5"
+                  MouseLeftButtonDown="ToastRoot_MouseLeftButtonDown"
+                  MouseMove="ToastRoot_MouseMove"
+                  MouseLeftButtonUp="ToastRoot_MouseLeftButtonUp">
+                <Grid.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="ToastScale"/>
+                        <TranslateTransform x:Name="ToastSlide"/>
+                    </TransformGroup>
+                </Grid.RenderTransform>
+                <Border x:Name="ToastFrame"
+                        CornerRadius="10"
+                        Background="Transparent"
+                        BorderBrush="#33FFFFFF" BorderThickness="1">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#FF000000" BlurRadius="18" ShadowDepth="3" Opacity="0.55"/>
+                    </Border.Effect>
+                    <Grid>
+                        <Border CornerRadius="10" ClipToBounds="True">
+                            <Image x:Name="ToastImage" Stretch="UniformToFill"
+                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                    Margin="16,0">
+                            <TextBlock x:Name="ToastComboLabel" Text="COMBO"
+                                       FontSize="13" FontWeight="Bold"
+                                       Foreground="White" HorizontalAlignment="Center">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect Color="#FF000000" BlurRadius="8" ShadowDepth="0" Opacity="0.9"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+                            <TextBlock x:Name="ToastNumber" Text="0"
+                                       FontSize="42" FontWeight="Bold"
+                                       Foreground="White" HorizontalAlignment="Center">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect Color="#FF000000" BlurRadius="10" ShadowDepth="0" Opacity="0.9"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Canvas>
+
         <!-- Guía visual del modo edición. No recibe hit-tests para no estorbar el arrastre. -->
         <Border x:Name="EditOverlay" Grid.RowSpan="2"
                 Visibility="Collapsed"

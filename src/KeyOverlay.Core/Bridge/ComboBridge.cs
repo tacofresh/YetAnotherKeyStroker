@@ -149,6 +149,9 @@ public sealed class ComboHudSettings
 
     /// <summary>Aviso «MISS»: estilo, intensidad y color (rojo por defecto).</summary>
     public ComboPartSettings Miss { get; set; } = new() { Color = "#FFFF4D5E" };
+
+    /// <summary>Aviso de hito (toast) que aparece bajo el HUD al llegar a 50, 100…</summary>
+    public ComboToastSettings Toast { get; set; } = new();
 }
 
 /// <summary>

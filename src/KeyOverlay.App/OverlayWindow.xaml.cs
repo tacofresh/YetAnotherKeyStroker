@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using KeyOverlay.App.Interop;
 using KeyOverlay.App.Localization;
@@ -84,6 +85,27 @@ public partial class OverlayWindow : Window
     private Point _comboDragStart;
     private double _comboDragOriginX;
     private double _comboDragOriginY;
+
+    // Aviso de hito (toast): imagen configurable, entrada/salida animada y arrastre.
+    private const double ToastInSeconds = 0.22;
+    private const double ToastOutSeconds = 0.3;
+    private readonly ToastImageStore _toastImages = new();
+    private readonly ComboToastTracker _toastTracker = new();
+    private readonly Random _toastRandom = new();
+    private ComboToastSettings _toastSettings = new();
+    private BitmapSource? _toastBitmap;
+    private int _toastImageIndex = -1;
+    private double _toastElapsed;
+    private double _toastDuration = ComboToastSettings.DefaultSeconds;
+    private bool _toastVisible;
+    private double _toastAutoX = ComboToastSettings.AutoPosition;
+    private double _toastAutoY = ComboToastSettings.AutoPosition;
+    private double _toastHeight;
+    private bool _toastDragging;
+    private Point _toastDragStart;
+    private double _toastDragOriginX;
+    private double _toastDragOriginY;
+    private readonly SolidColorBrush _toastTextBrush = new(Colors.White);
 
     // Alto reservado encima de las teclas por las notas hacia arriba: la ventana
     // se desplaza ese tanto hacia arriba para que las teclas no se muevan.
@@ -423,6 +445,20 @@ public partial class OverlayWindow : Window
                 ? Math.Clamp(comboHud.Y, 0, ComboHudSettings.MaxCoordinate) : 0;
             frameWidth = Math.Max(frameWidth, comboX + ComboWidget.DesiredSize.Width);
             frameHeight = Math.Max(frameHeight, comboY + ComboWidget.DesiredSize.Height);
+        }
+
+        // El aviso de hitos también flota: se reserva su hueco para que la ventana
+        // no lo recorte aunque se coloque en la esquina inferior derecha.
+        if (_toastSettings.Enabled)
+        {
+            ToastRoot.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double toastX = double.IsFinite(_toastAutoX) && _toastAutoX >= 0 ? _toastAutoX : 0;
+            double toastY = double.IsFinite(_toastAutoY) && _toastAutoY >= 0 ? _toastAutoY : 0;
+            double toastWidth = ToastRoot.DesiredSize.Width > 0 ? ToastRoot.DesiredSize.Width : ToastRoot.Width;
+            double toastHeight = ToastRoot.DesiredSize.Height > 0 ? ToastRoot.DesiredSize.Height : _toastHeight;
+
+            frameWidth = Math.Max(frameWidth, toastX + Math.Max(0, toastWidth));
+            frameHeight = Math.Max(frameHeight, toastY + Math.Max(0, toastHeight));
         }
 
         // Franja reservada para las notas que salen al pulsar cada tecla: encima
@@ -781,6 +817,7 @@ public partial class OverlayWindow : Window
 
         PollComboBridge();
         UpdateComboWidget((float)dt);
+        UpdateToast(dt);
 
         if (refreshMetrics)
         {
@@ -1041,7 +1078,9 @@ public partial class OverlayWindow : Window
     /// </summary>
     private void PollComboBridge()
     {
-        if (!_comboBridgeEnabled) return;
+        // El aviso de hitos recibe datos del juego aunque el HUD esté oculto.
+        bool toastActive = _profile.Animation.ComboHud?.Toast?.Enabled == true;
+        if (!_comboBridgeEnabled && !toastActive) return;
 
         long now = Stopwatch.GetTimestamp();
         if (now < _nextComboPollTicks) return;
@@ -1107,6 +1146,287 @@ public partial class OverlayWindow : Window
         }
 
         if (update.Changed) UpdateComboTexts();
+
+        // Aviso de hito: al reiniciar la canción se rearma; si no, se avisa del
+        // hito más alto cruzado al subir el combo.
+        if (update.Reaction == ComboReaction.Reset)
+        {
+            _toastTracker.Reset();
+            _toastTracker.Apply(_comboTracker.Combo, _comboTracker.Session, _toastSettings.Repeat);
+        }
+        else if (update.Changed)
+        {
+            CheckToastMilestone();
+        }
+    }
+
+    // ------------------------------------------------------------ toast (hito)
+
+    /// <summary>
+    /// Lee los ajustes del aviso del perfil, recarga la lista de imágenes y
+    /// recoloca la capa. Se llama al aplicar cualquier cambio de estilo.
+    /// </summary>
+    private void ApplyToastStyle()
+    {
+        var hud = _profile.Animation.ComboHud ?? new ComboHudSettings();
+        _toastSettings = hud.Toast ?? new ComboToastSettings();
+
+        _toastImages.Load(_toastSettings.Images);
+        _toastDuration = double.IsFinite(_toastSettings.Duration)
+            ? Math.Clamp(_toastSettings.Duration, ComboToastSettings.MinSeconds, ComboToastSettings.MaxSeconds)
+            : ComboToastSettings.DefaultSeconds;
+
+        double width = double.IsFinite(_toastSettings.Width)
+            ? Math.Clamp(_toastSettings.Width, ComboToastSettings.MinWidth, ComboToastSettings.MaxWidth)
+            : ComboToastSettings.DefaultWidth;
+
+        ToastRoot.Width = width;
+
+        // La altura sale de la proporción de la imagen; sin imagen, una caja cómoda.
+        double height = width * 0.38;
+        if (_toastBitmap is { PixelWidth: > 0, PixelHeight: > 0 } bitmap)
+            height = width * bitmap.PixelHeight / bitmap.PixelWidth;
+
+        _toastHeight = Math.Clamp(height, 24, 1600);
+        ToastRoot.Height = _toastHeight;
+
+        ToastRoot.Opacity = 0;
+        ToastSlide.X = 0;
+        ToastSlide.Y = 0;
+        ToastScale.ScaleX = 1;
+        ToastScale.ScaleY = 1;
+        _toastVisible = false;
+        _toastElapsed = 0;
+
+        ApplyToastChrome();
+        PositionToast();
+    }
+
+    /// <summary>
+    /// Elige entre imagen y caja dibujada por código con los colores del HUD:
+    /// con imagen, el marco queda transparente y la imagen manda; sin imagen, el
+    /// borde cian del número hace de marco.
+    /// </summary>
+    private void ApplyToastChrome()
+    {
+        bool hasImage = _toastBitmap is not null;
+
+        if (hasImage)
+        {
+            ToastImage.Source = _toastBitmap;
+            ToastImage.Visibility = Visibility.Visible;
+            ToastFrame.Background = Brushes.Transparent;
+            ToastFrame.BorderBrush = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+        }
+        else
+        {
+            ToastImage.Source = null;
+            ToastImage.Visibility = Visibility.Collapsed;
+
+            Color accent = ColorInterop.ToColor(_comboNumberColor);
+            ToastFrame.Background = new SolidColorBrush(Color.FromArgb(0xD8, 0x0B, 0x0E, 0x16));
+            ToastFrame.BorderBrush = new SolidColorBrush(Color.FromArgb(0xCC, accent.R, accent.G, accent.B));
+        }
+
+        _toastTextBrush.Color = ColorInterop.ToColor(_comboNumberColor);
+        ToastNumber.Foreground = _toastTextBrush;
+        ToastComboLabel.Foreground = new SolidColorBrush(Color.FromArgb(
+            0xCC, _toastTextBrush.Color.R, _toastTextBrush.Color.G, _toastTextBrush.Color.B));
+
+        ToastNumber.FontFamily = ComboValueText.FontFamily;
+        ToastNumber.FontWeight = ComboValueText.FontWeight;
+        ToastComboLabel.FontFamily = ComboMaxLabel.FontFamily;
+
+        double width = ToastRoot.Width > 0 ? ToastRoot.Width : ComboToastSettings.DefaultWidth;
+        ToastNumber.FontSize = Math.Max(12, width * 0.135);
+        ToastComboLabel.FontSize = Math.Max(8, width * 0.042);
+    }
+
+    /// <summary>
+    /// Coloca el aviso: donde el usuario lo arrastró o, si nunca lo movió,
+    /// justo bajo el HUD de combo dentro del área sobrante del overlay.
+    /// </summary>
+    private void PositionToast()
+    {
+        double width = ToastRoot.Width > 0 ? ToastRoot.Width : ComboToastSettings.DefaultWidth;
+
+        double x = _toastSettings.X;
+        double y = _toastSettings.Y;
+
+        if (!double.IsFinite(x) || x < 0)
+        {
+            double hudX = double.IsFinite(_profile.Animation.ComboHud?.X ?? 0) ? _profile.Animation.ComboHud!.X : 0;
+            x = Math.Max(0, hudX);
+        }
+
+        if (!double.IsFinite(y) || y < 0)
+        {
+            double hudY = double.IsFinite(_profile.Animation.ComboHud?.Y ?? 0) ? _profile.Animation.ComboHud!.Y : 0;
+            double hudHeight = ComboWidget.ActualHeight > 1 ? ComboWidget.ActualHeight : 64;
+            y = hudY + hudHeight + 8;
+        }
+
+        x = Math.Clamp(x, 0, ComboHudSettings.MaxCoordinate);
+        y = Math.Clamp(y, 0, ComboHudSettings.MaxCoordinate);
+
+        _toastAutoX = x;
+        _toastAutoY = y;
+
+        Canvas.SetLeft(ToastRoot, x);
+        Canvas.SetTop(ToastRoot, y);
+
+        // Evita que el aviso salga cortado por la derecha del lienzo.
+        if (ToastCanvas.ActualWidth > 0 && x + width > ToastCanvas.ActualWidth)
+            Canvas.SetLeft(ToastRoot, Math.Max(0, ToastCanvas.ActualWidth - width));
+    }
+
+    /// <summary>Lanza el aviso de un hito concreto con una imagen de la lista.</summary>
+    private void ShowToast(int milestone)
+    {
+        if (!_toastSettings.Enabled) return;
+
+        int index = ComboToastPicker.Pick(_toastImages.Count, _toastSettings.RandomImage,
+            _toastRandom, _toastImageIndex);
+
+        if (index >= 0 && index != _toastImageIndex)
+        {
+            _toastBitmap = _toastImages.Get(index);
+            _toastImageIndex = index;
+        }
+
+        ApplyToastStyle();
+
+        ToastNumber.Text = milestone.ToString(CultureInfo.InvariantCulture);
+        _toastElapsed = 0;
+        _toastVisible = true;
+        PositionToast();
+    }
+
+    /// <summary>
+    /// Consulta el tracker de hitos con el combo actual y dispara el aviso si toca.
+    /// </summary>
+    private void CheckToastMilestone()
+    {
+        if (!_toastSettings.Enabled) return;
+
+        int? milestone = _toastTracker.Apply(
+            _comboTracker.Combo, _comboTracker.Session, _toastSettings.Repeat);
+
+        if (milestone is { } value) ShowToast(value);
+    }
+
+    /// <summary>Anima el aviso cada frame: entrada, espera y salida.</summary>
+    private void UpdateToast(double dt)
+    {
+        if (!_toastVisible)
+        {
+            if (ToastRoot.Opacity > 0) ToastRoot.Opacity = 0;
+            return;
+        }
+
+        _toastElapsed += dt;
+
+        double duration = Math.Max(_toastDuration, ToastInSeconds + ToastOutSeconds + 0.1);
+        double elapsed = _toastElapsed;
+
+        if (elapsed >= duration)
+        {
+            _toastVisible = false;
+            ToastRoot.Opacity = 0;
+            ToastSlide.Y = 0;
+            ToastScale.ScaleX = 1;
+            ToastScale.ScaleY = 1;
+            return;
+        }
+
+        double opacityScale = Math.Clamp(_toastSettings.Opacity, ComboToastSettings.MinOpacity, ComboToastSettings.MaxOpacity);
+        double travel = Math.Max(8, _toastHeight * 0.18);
+
+        if (elapsed < ToastInSeconds)
+        {
+            // Entrada: sube desde abajo con rebote suave y aparece.
+            double t = elapsed / ToastInSeconds;
+            double eased = 1 - Math.Pow(1 - t, 3);
+            double overshoot = Math.Sin(t * Math.PI) * 0.06;
+
+            ToastRoot.Opacity = opacityScale * Math.Clamp(t * 1.6, 0, 1);
+            ToastSlide.Y = travel * (1 - eased);
+            ToastScale.ScaleX = 0.88 + 0.12 * eased + overshoot;
+            ToastScale.ScaleY = 0.88 + 0.12 * eased + overshoot;
+            return;
+        }
+
+        double outStart = duration - ToastOutSeconds;
+        if (elapsed >= outStart)
+        {
+            double t = (elapsed - outStart) / ToastOutSeconds;
+            double eased = t * t;
+
+            ToastRoot.Opacity = opacityScale * (1 - Math.Clamp(t, 0, 1));
+            ToastSlide.Y = -travel * eased;
+            ToastScale.ScaleX = 1 - 0.06 * eased;
+            ToastScale.ScaleY = 1 - 0.06 * eased;
+            return;
+        }
+
+        // Mantenido: un latido muy leve para que no parezca congelado.
+        double hold = (elapsed - ToastInSeconds) / Math.Max(0.001, outStart - ToastInSeconds);
+        double beat = Math.Sin(hold * Math.PI * 2) * 0.008;
+
+        ToastRoot.Opacity = opacityScale;
+        ToastSlide.Y = 0;
+        ToastScale.ScaleX = 1 + beat;
+        ToastScale.ScaleY = 1 + beat;
+    }
+
+    // ---- Arrastre del aviso en modo edición ----
+
+    private void ToastRoot_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_editing || !_toastSettings.Enabled) return;
+
+        _toastDragOriginX = Canvas.GetLeft(ToastRoot);
+        _toastDragOriginY = Canvas.GetTop(ToastRoot);
+        if (double.IsNaN(_toastDragOriginX)) _toastDragOriginX = _toastAutoX;
+        if (double.IsNaN(_toastDragOriginY)) _toastDragOriginY = _toastAutoY;
+
+        _toastDragStart = e.GetPosition(ToastCanvas);
+        _toastDragging = true;
+
+        ToastRoot.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void ToastRoot_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_toastDragging) return;
+        if (e.LeftButton != MouseButtonState.Pressed) return;
+
+        var pos = e.GetPosition(ToastCanvas);
+        double dx = pos.X - _toastDragStart.X;
+        double dy = pos.Y - _toastDragStart.Y;
+
+        double x = Math.Clamp(Math.Round((_toastDragOriginX + dx) / 2) * 2, 0, ComboHudSettings.MaxCoordinate);
+        double y = Math.Clamp(Math.Round((_toastDragOriginY + dy) / 2) * 2, 0, ComboHudSettings.MaxCoordinate);
+
+        _toastSettings.X = x;
+        _toastSettings.Y = y;
+        _toastAutoX = x;
+        _toastAutoY = y;
+
+        Canvas.SetLeft(ToastRoot, x);
+        Canvas.SetTop(ToastRoot, y);
+        _dirty = true;
+        e.Handled = true;
+    }
+
+    private void ToastRoot_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_toastDragging) return;
+
+        ToastRoot.ReleaseMouseCapture();
+        _toastDragging = false;
+        e.Handled = true;
     }
 
     private void UpdateComboTexts()
@@ -1199,6 +1519,9 @@ public partial class OverlayWindow : Window
         Canvas.SetTop(ComboWidget, y);
 
         ResetComboVisuals();
+
+        // El aviso de hitos cuelga del mismo estilo: tamaño, colores y posición.
+        ApplyToastStyle();
     }
 
     private void ResetComboVisuals()
@@ -1536,6 +1859,19 @@ public partial class OverlayWindow : Window
         {
             ComboWidget.ReleaseMouseCapture();
             _comboDragging = false;
+        }
+
+        // El aviso de hitos también se arrastra en edición (si está activado).
+        bool toastDraggable = enabled && _toastSettings.Enabled;
+        ToastRoot.IsHitTestVisible = toastDraggable;
+        if (toastDraggable)
+        {
+            PositionToast();
+        }
+        else if (_toastDragging)
+        {
+            ToastRoot.ReleaseMouseCapture();
+            _toastDragging = false;
         }
 
         if (enabled) Activate();

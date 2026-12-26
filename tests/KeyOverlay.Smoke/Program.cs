@@ -51,6 +51,10 @@ internal static class Program
         Combo_ShouldNormalizeAccuracyAndFallback();
         Combo_ShouldNormalizeHudSettings();
         Combo_ShouldMigratePartSettings();
+        Combo_ShouldRecognizeMilestones();
+        Combo_ShouldDetectCrossedMilestone();
+        Combo_ShouldTrackToastRepeatModes();
+        Combo_ShouldPickToastImages();
         Profiles_ShouldSanitizeFontNames();
         Profiles_ShouldSanitizeHudStyleAndAlignment();
         Combo_ShouldResolveBridgeFileAndSettingsPath();
@@ -2088,6 +2092,112 @@ internal static class Program
         {
             try { Directory.Delete(store.Root, recursive: true); } catch (IOException) { }
         }
+    }
+
+    // ---------------------------------------------------------------- aviso de hitos (toast)
+
+    private static void Combo_ShouldRecognizeMilestones()
+    {
+        var expected = new[] { 50, 100, 150, 200, 250, 300, 350, 400, 500, 600, 700, 1000 };
+        bool allHit = expected.All(ComboMilestones.IsMilestone);
+
+        Check("toast: reconoce la escalera 50..350 y de 100 en 100 desde 400", allHit,
+            string.Join(",", expected.Where(m => !ComboMilestones.IsMilestone(m))));
+
+        var notMilestones = new[] { 0, 49, 51, 99, 251, 349, 351, 399, 401, 450, 550 };
+        bool noneHit = notMilestones.All(m => !ComboMilestones.IsMilestone(m));
+
+        Check("toast: no considera hito lo que no lo es", noneHit,
+            string.Join(",", notMilestones.Where(ComboMilestones.IsMilestone)));
+    }
+
+    private static void Combo_ShouldDetectCrossedMilestone()
+    {
+        Check("toast: de 0 a 60 avisa del 50", ComboMilestones.HighestCrossed(0, 60) == 50,
+            ComboMilestones.HighestCrossed(0, 60)?.ToString());
+
+        Check("toast: de 40 a 260 avisa solo del más alto (250)",
+            ComboMilestones.HighestCrossed(40, 260) == 250,
+            ComboMilestones.HighestCrossed(40, 260)?.ToString());
+
+        Check("toast: quedarse en el mismo combo no avisa",
+            ComboMilestones.HighestCrossed(50, 50) is null,
+            ComboMilestones.HighestCrossed(50, 50)?.ToString());
+
+        Check("toast: bajar de combo no avisa",
+            ComboMilestones.HighestCrossed(80, 20) is null,
+            ComboMilestones.HighestCrossed(80, 20)?.ToString());
+
+        Check("toast: por debajo del primer hito no avisa",
+            ComboMilestones.HighestCrossed(0, 49) is null,
+            ComboMilestones.HighestCrossed(0, 49)?.ToString());
+
+        Check("toast: la escalera cruzada llega ordenada y completa",
+            string.Join(",", ComboMilestones.Crossed(0, 210)) == "50,100,150,200",
+            string.Join(",", ComboMilestones.Crossed(0, 210)));
+    }
+
+    private static void Combo_ShouldTrackToastRepeatModes()
+    {
+        var perSong = new ComboToastTracker();
+        perSong.Apply(10, "s1", ComboToastRepeat.PerSong);            // línea base
+        int? first = perSong.Apply(55, "s1", ComboToastRepeat.PerSong);
+        perSong.Apply(10, "s1", ComboToastRepeat.PerSong);            // caída
+        int? again = perSong.Apply(55, "s1", ComboToastRepeat.PerSong);
+
+        Check("toast: una vez por canción avisa en el primer 50", first == 50, first?.ToString());
+        Check("toast: una vez por canción no repite tras una caída", again is null, again?.ToString());
+
+        var always = new ComboToastTracker();
+        always.Apply(10, "s1", ComboToastRepeat.Always);
+        always.Apply(55, "s1", ComboToastRepeat.Always);
+        always.Apply(10, "s1", ComboToastRepeat.Always);
+        int? alwaysAgain = always.Apply(55, "s1", ComboToastRepeat.Always);
+
+        Check("toast: modo siempre repite el hito", alwaysAgain == 50, alwaysAgain?.ToString());
+
+        var afterDrop = new ComboToastTracker();
+        afterDrop.Apply(10, "s1", ComboToastRepeat.AfterDrop);
+        afterDrop.Apply(55, "s1", ComboToastRepeat.AfterDrop);
+        afterDrop.Apply(10, "s1", ComboToastRepeat.AfterDrop);
+        int? recovered = afterDrop.Apply(55, "s1", ComboToastRepeat.AfterDrop);
+
+        Check("toast: al recuperarlo tras una caída vuelve a avisar", recovered == 50, recovered?.ToString());
+
+        var otherSession = new ComboToastTracker();
+        otherSession.Apply(10, "s1", ComboToastRepeat.PerSong);
+        otherSession.Apply(55, "s1", ComboToastRepeat.PerSong);
+        int? onNewSong = otherSession.Apply(55, "s2", ComboToastRepeat.PerSong);
+
+        Check("toast: la primera lectura de una canción nueva no avisa", onNewSong is null, onNewSong?.ToString());
+    }
+
+    private static void Combo_ShouldPickToastImages()
+    {
+        var random = new Random(1234);
+
+        Check("toast: sin imágenes no hay índice", ComboToastPicker.Pick(0, true, random, -1) == -1, "count=0");
+
+        Check("toast: con una sola imagen siempre es la misma",
+            ComboToastPicker.Pick(1, true, random, 0) == 0, "count=1");
+
+        bool neverRepeats = true;
+        int previous = -1;
+        for (int i = 0; i < 40; i++)
+        {
+            int next = ComboToastPicker.Pick(3, true, random, previous);
+            if (previous >= 0 && next == previous && i > 0) neverRepeats = false;
+            if (next < 0 || next > 2) neverRepeats = false;
+            previous = next;
+        }
+
+        Check("toast: la imagen aleatoria nunca repite la anterior", neverRepeats, "40 tiradas");
+
+        Check("toast: sin aleatorio usa la última imagen",
+            ComboToastPicker.Pick(3, false, random, -1) == 2, "previous=-1");
+
+        Check("toast: sin aleatorio mantiene la elegida",
+            ComboToastPicker.Pick(3, false, random, 1) == 1, "previous=1");
     }
 
     // ---------------------------------------------------------------- helpers

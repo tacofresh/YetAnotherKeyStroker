@@ -248,6 +248,30 @@
     <sys:String x:Key="Combo_RepairComplete">La instalación ya estaba completa; no se cambió nada.</sys:String>
     <sys:String x:Key="Combo_RepairNoGame">Todavía no hay ningún juego instalado. Usa «Detectar juego…» primero.</sys:String>
 
+    <sys:String x:Key="Sec_Toast">AVISO DE HITOS (TOAST)</sys:String>
+    <sys:String x:Key="Chk_Toast">Mostrar imagen al llegar a 50, 100, 150…</sys:String>
+    <sys:String x:Key="Hint_ToastDrop">Arrastra aquí imágenes o carpetas, o usa los botones. Las carpetas se leen al vuelo.</sys:String>
+    <sys:String x:Key="Btn_ToastAddFiles">Añadir imágenes…</sys:String>
+    <sys:String x:Key="Btn_ToastAddFolder">Añadir carpeta…</sys:String>
+    <sys:String x:Key="Btn_ToastRemove">Quitar</sys:String>
+    <sys:String x:Key="Btn_ToastClear">Vaciar</sys:String>
+    <sys:String x:Key="Lbl_ToastWidth">Ancho</sys:String>
+    <sys:String x:Key="Lbl_ToastDuration">Duración (s)</sys:String>
+    <sys:String x:Key="Lbl_ToastOpacity">Opacidad</sys:String>
+    <sys:String x:Key="Chk_ToastRandom">Imagen aleatoria</sys:String>
+    <sys:String x:Key="Tip_ToastRandom">Con varias imágenes, cada aviso usa una distinta (nunca la misma dos veces seguidas).</sys:String>
+    <sys:String x:Key="Lbl_ToastRepeat">Repetición</sys:String>
+    <sys:String x:Key="Toast_KindFile">archivo</sys:String>
+    <sys:String x:Key="Toast_KindFolder">carpeta</sys:String>
+    <sys:String x:Key="Toast_Count">{0} imágenes añadidas</sys:String>
+    <sys:String x:Key="Toast_CountEmpty">Todavía no hay imágenes: sin ellas se usa un marco con los colores del HUD.</sys:String>
+    <sys:String x:Key="Toast_AddFilesTitle">Elegir imágenes del aviso</sys:String>
+    <sys:String x:Key="Toast_AddFolderTitle">Elegir carpeta de imágenes</sys:String>
+    <sys:String x:Key="Toast_ImageFilter">Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*</sys:String>
+    <sys:String x:Key="ToastRepeat_PerSong">Una vez por canción</sys:String>
+    <sys:String x:Key="ToastRepeat_Always">Cada vez que se alcanza</sys:String>
+    <sys:String x:Key="ToastRepeat_AfterDrop">Al recuperar el hito tras una caída</sys:String>
+
     <!-- Selector de juego (puente de combo) -->
     <sys:String x:Key="GamePicker_Title">Detectar juego</sys:String>
     <sys:String x:Key="GamePicker_Intro">Elige el juego abierto para instalar el adaptador del HUD de combo. Solo se escribe dentro de su propia carpeta.</sys:String>

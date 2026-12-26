@@ -224,7 +224,45 @@ public sealed class ProfileStore
         NormalizeComboPart(combo.Stats, "#FFFF0000", inheritFallback: true);
         NormalizeComboPart(combo.Miss, "#FFFF4D5E", inheritFallback: false);
 
+        NormalizeComboToast(combo.Toast ??= new ComboToastSettings());
+
         return profile;
+    }
+
+    /// <summary>
+    /// Deja el aviso de hito en valores usables: números dentro de rango, rutas
+    /// cortas y sin caracteres de control, y un modo de repetición conocido.
+    /// </summary>
+    private static void NormalizeComboToast(ComboToastSettings toast)
+    {
+        if (!double.IsFinite(toast.Width)) toast.Width = ComboToastSettings.DefaultWidth;
+        toast.Width = Math.Clamp(toast.Width, ComboToastSettings.MinWidth, ComboToastSettings.MaxWidth);
+
+        if (!double.IsFinite(toast.Duration)) toast.Duration = ComboToastSettings.DefaultSeconds;
+        toast.Duration = Math.Clamp(toast.Duration, ComboToastSettings.MinSeconds, ComboToastSettings.MaxSeconds);
+
+        if (!double.IsFinite(toast.Opacity)) toast.Opacity = ComboToastSettings.DefaultOpacity;
+        toast.Opacity = Math.Clamp(toast.Opacity, ComboToastSettings.MinOpacity, ComboToastSettings.MaxOpacity);
+
+        if (!Enum.IsDefined(toast.Repeat)) toast.Repeat = ComboToastRepeat.PerSong;
+
+        toast.Images ??= new List<string>();
+
+        var cleaned = new List<string>();
+        foreach (string? raw in toast.Images)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+
+            string trimmed = raw.Trim();
+            if (trimmed.Length > 400) continue;
+            if (trimmed.Contains('\0')) continue;
+            if (cleaned.Contains(trimmed, StringComparer.OrdinalIgnoreCase)) continue;
+
+            cleaned.Add(trimmed);
+            if (cleaned.Count >= ComboToastSettings.MaxPaths) break;
+        }
+
+        toast.Images = cleaned;
     }
 
     /// <summary>

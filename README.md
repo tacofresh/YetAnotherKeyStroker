@@ -31,8 +31,8 @@ Ve a la [última release](https://github.com/tacofresh/YetAnotherKeyStroker/rele
 
 | Archivo | Tamaño | Para quién |
 |---|---|---|
-| `YetAnotherKeyStroker-v2.0.1-win-x64.zip` | ~3 MB | Ya tienes el [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) instalado |
-| `YetAnotherKeyStroker-v2.0.1-win-x64-selfcontained.zip` | ~61 MB | No quieres instalar nada: lleva el runtime dentro |
+| `YetAnotherKeyStroker-v2.1.0-win-x64.zip` | ~3 MB | Ya tienes el [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) instalado |
+| `YetAnotherKeyStroker-v2.1.0-win-x64-selfcontained.zip` | ~61 MB | No quieres instalar nada: lleva el runtime dentro |
 
 Requiere **Windows 10 u 11 de 64 bits**. Descomprime y ejecuta `KeyOverlay.exe` (el nombre del archivo se mantiene para no romper tus accesos directos); cada ZIP incluye un `LEEME.txt` con los primeros pasos.
 
